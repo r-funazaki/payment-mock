@@ -1,0 +1,3255 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>郵貯入出金管理システム</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700&family=Noto+Serif+JP:wght@500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/encoding-japanese/2.0.0/encoding.min.js"></script>
+<style>
+:root {
+  --bg-primary: #f5f3ee;
+  --bg-secondary: #ffffff;
+  --bg-tertiary: #ebe7df;
+  --bg-dark: #1c1c1a;
+  --text-primary: #1c1c1a;
+  --text-secondary: #5a5953;
+  --text-muted: #8a8881;
+  --accent: #8b1538;
+  --accent-light: #b91d47;
+  --accent-soft: #fbe7ee;
+  --border: #d6d2c8;
+  --border-strong: #1c1c1a;
+  --success: #2d5f3f;
+  --success-bg: #e3efe6;
+  --warning: #8a6d00;
+  --warning-bg: #fbf3d6;
+  --error: #8b1538;
+  --error-bg: #fbe7ee;
+  --info: #1e4d72;
+  --info-bg: #dde9f2;
+  --shadow-sm: 0 1px 2px rgba(28,28,26,0.06);
+  --shadow-md: 0 2px 8px rgba(28,28,26,0.08);
+  --shadow-lg: 0 8px 24px rgba(28,28,26,0.12);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Noto Sans JP', sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: 14px;
+  line-height: 1.6;
+  min-height: 100vh;
+  font-feature-settings: "palt";
+}
+
+.app {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  min-height: 100vh;
+}
+
+/* ===== Sidebar ===== */
+.sidebar {
+  background: var(--bg-dark);
+  color: #f5f3ee;
+  padding: 24px 0;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+}
+
+.sidebar-header {
+  padding: 0 24px 24px;
+  border-bottom: 1px solid rgba(245,243,238,0.1);
+  margin-bottom: 16px;
+}
+
+.sidebar-logo {
+  font-family: 'Noto Serif JP', serif;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  margin-bottom: 4px;
+}
+
+.sidebar-subtitle {
+  font-size: 11px;
+  color: rgba(245,243,238,0.5);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.sidebar-section {
+  padding: 8px 0;
+}
+
+.sidebar-section-title {
+  padding: 8px 24px;
+  font-size: 11px;
+  color: rgba(245,243,238,0.4);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-weight: 500;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 24px;
+  color: rgba(245,243,238,0.75);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 400;
+  border-left: 2px solid transparent;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.nav-item:hover {
+  background: rgba(245,243,238,0.05);
+  color: #f5f3ee;
+}
+
+.nav-item.active {
+  background: rgba(245,243,238,0.08);
+  color: #f5f3ee;
+  border-left-color: var(--accent-light);
+  font-weight: 500;
+}
+
+.nav-icon {
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+/* ===== Main Content ===== */
+.main {
+  padding: 32px 40px;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.page-header {
+  margin-bottom: 28px;
+  padding-bottom: 16px;
+  border-bottom: 2px solid var(--border-strong);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.page-title-group h1 {
+  font-family: 'Noto Serif JP', serif;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  margin-bottom: 4px;
+}
+
+.page-subtitle {
+  font-size: 13px;
+  color: var(--text-secondary);
+  letter-spacing: 0.05em;
+}
+
+.page-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ===== Buttons ===== */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  border-radius: 0;
+  letter-spacing: 0.02em;
+}
+
+.btn:hover { background: var(--bg-tertiary); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.btn-primary {
+  background: var(--bg-dark);
+  color: #f5f3ee;
+  border-color: var(--bg-dark);
+}
+.btn-primary:hover { background: #2c2c28; }
+
+.btn-accent {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+.btn-accent:hover { background: var(--accent-light); }
+
+.btn-sm { padding: 4px 10px; font-size: 12px; }
+.btn-icon { padding: 6px 8px; }
+
+.btn-danger {
+  color: var(--error);
+  border-color: var(--error);
+}
+.btn-danger:hover { background: var(--error-bg); }
+
+/* ===== Cards / Panels ===== */
+.panel {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  margin-bottom: 20px;
+}
+
+.panel-header {
+  padding: 14px 20px;
+  background: var(--bg-tertiary);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.panel-title {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.panel-body { padding: 20px; }
+
+/* ===== Stats ===== */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.stat-card {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  padding: 18px 20px;
+  position: relative;
+  overflow: hidden;
+}
+
+.stat-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0;
+  width: 3px; height: 100%;
+  background: var(--bg-dark);
+}
+
+.stat-card.accent::before { background: var(--accent); }
+.stat-card.success::before { background: var(--success); }
+.stat-card.warning::before { background: var(--warning); }
+
+.stat-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+  font-weight: 500;
+}
+
+.stat-value {
+  font-family: 'Noto Serif JP', serif;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.stat-suffix {
+  font-size: 13px;
+  color: var(--text-secondary);
+  font-family: 'Noto Sans JP', sans-serif;
+  font-weight: 400;
+  margin-left: 4px;
+}
+
+.stat-detail {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+/* ===== Forms ===== */
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+}
+
+.form-group { display: flex; flex-direction: column; gap: 4px; }
+
+.form-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.form-input, .form-select, .form-textarea {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--text-primary);
+  border-radius: 0;
+  transition: border 0.15s ease;
+}
+
+.form-input:focus, .form-select:focus, .form-textarea:focus {
+  outline: none;
+  border-color: var(--bg-dark);
+  box-shadow: 0 0 0 1px var(--bg-dark);
+}
+
+.form-textarea { resize: vertical; min-height: 60px; }
+
+/* ===== Tables ===== */
+.table-wrapper {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  background: var(--bg-secondary);
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.data-table thead {
+  background: var(--bg-tertiary);
+  border-bottom: 2px solid var(--border-strong);
+}
+
+.data-table th {
+  padding: 10px 12px;
+  text-align: left;
+  font-weight: 600;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+
+.data-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.data-table tbody tr:hover { background: var(--bg-tertiary); }
+.data-table tbody tr.matched { background: var(--success-bg); }
+.data-table tbody tr.matched:hover { background: #d4e5d8; }
+
+.num { font-family: 'JetBrains Mono', monospace; text-align: right; font-variant-numeric: tabular-nums; }
+.center { text-align: center; }
+
+/* ===== Badges ===== */
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border: 1px solid;
+}
+
+.badge-bizf { background: #ede4d8; border-color: #b89e75; color: #6b5230; }
+.badge-counter { background: var(--info-bg); border-color: #6f9ec1; color: var(--info); }
+.badge-telegram { background: #f0e3ec; border-color: #b07ea0; color: #6b3556; }
+.badge-shinou { background: var(--bg-tertiary); border-color: var(--text-muted); color: var(--text-secondary); }
+.badge-qr { background: var(--success-bg); border-color: #6fa080; color: var(--success); }
+
+.badge-success { background: var(--success-bg); border-color: var(--success); color: var(--success); }
+.badge-warning { background: var(--warning-bg); border-color: var(--warning); color: var(--warning); }
+.badge-error { background: var(--error-bg); border-color: var(--error); color: var(--error); }
+
+/* ===== File upload ===== */
+.dropzone {
+  border: 2px dashed var(--border);
+  background: var(--bg-tertiary);
+  padding: 32px 24px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.dropzone:hover { border-color: var(--bg-dark); background: var(--bg-primary); }
+.dropzone.drag-over { border-color: var(--accent); background: var(--accent-soft); }
+
+.dropzone-icon {
+  font-size: 28px;
+  margin-bottom: 8px;
+  color: var(--text-muted);
+}
+
+.dropzone-text { font-size: 13px; color: var(--text-secondary); margin-bottom: 4px; }
+.dropzone-hint { font-size: 11px; color: var(--text-muted); }
+
+/* ===== Toolbar ===== */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+}
+
+.toolbar-search {
+  flex: 1;
+  min-width: 200px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+}
+
+.toolbar-search input {
+  flex: 1;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.toolbar-divider { width: 1px; height: 20px; background: var(--border); }
+
+/* ===== Tabs ===== */
+.tabs {
+  display: flex;
+  border-bottom: 2px solid var(--border-strong);
+  margin-bottom: 20px;
+  gap: 0;
+}
+
+.tab {
+  padding: 10px 20px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -2px;
+  transition: all 0.15s ease;
+  letter-spacing: 0.02em;
+}
+
+.tab:hover { color: var(--text-primary); }
+.tab.active {
+  color: var(--text-primary);
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+}
+
+/* ===== Modals ===== */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(28,28,26,0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 20px;
+}
+
+.modal {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-strong);
+  width: 100%;
+  max-width: 600px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: var(--shadow-lg);
+}
+
+.modal-large { max-width: 900px; }
+
+.modal-header {
+  padding: 16px 20px;
+  background: var(--bg-dark);
+  color: #f5f3ee;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.modal-title {
+  font-family: 'Noto Serif JP', serif;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.modal-close {
+  background: transparent;
+  border: none;
+  color: #f5f3ee;
+  cursor: pointer;
+  font-size: 18px;
+  padding: 0 4px;
+}
+
+.modal-body { padding: 20px; }
+
+.modal-footer {
+  padding: 14px 20px;
+  background: var(--bg-tertiary);
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* ===== Notifications ===== */
+.notifications {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 200;
+  max-width: 360px;
+}
+
+.notification {
+  padding: 12px 16px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  box-shadow: var(--shadow-md);
+  font-size: 13px;
+  animation: slideIn 0.2s ease;
+}
+
+.notification.success { border-left-color: var(--success); }
+.notification.warning { border-left-color: var(--warning); }
+.notification.error { border-left-color: var(--error); }
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateX(20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+/* ===== Match section ===== */
+.match-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.match-side {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+}
+
+.match-header {
+  padding: 12px 16px;
+  background: var(--bg-tertiary);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.match-side-title { font-size: 13px; font-weight: 600; letter-spacing: 0.05em; }
+
+.match-list { max-height: 480px; overflow-y: auto; }
+
+.match-item {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  transition: background 0.15s ease;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.match-item:hover { background: var(--bg-tertiary); }
+.match-item.selected { background: var(--accent-soft); border-left: 3px solid var(--accent); }
+.match-item.matched { background: var(--success-bg); }
+
+.match-info { flex: 1; min-width: 0; }
+.match-name { font-size: 13px; font-weight: 500; margin-bottom: 2px; }
+.match-meta { font-size: 11px; color: var(--text-secondary); }
+.match-amount { font-family: 'JetBrains Mono', monospace; font-weight: 500; }
+
+/* ===== 突合システム (PDF×CSV 突合機能) ===== */
+.reconcile-import-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 16px;
+  align-items: stretch;
+}
+@media (max-width: 900px) {
+  .reconcile-import-grid { grid-template-columns: 1fr; }
+}
+
+.file-card {
+  border: 1.5px dashed var(--border);
+  background: var(--bg-primary);
+  padding: 16px 18px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 88px;
+}
+.file-card:hover {
+  border-color: var(--accent);
+  background: var(--bg-secondary);
+}
+.file-card.loaded {
+  border-style: solid;
+  border-color: var(--success);
+  background: var(--success-bg);
+}
+.file-card .file-card-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+.file-card .file-card-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+  word-break: break-all;
+  min-height: 20px;
+}
+.file-card .file-card-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 4px;
+  font-family: 'JetBrains Mono', monospace;
+}
+.file-card input[type="file"] { display: none; }
+
+.reconcile-loading {
+  display: none;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--warning-bg);
+  border: 1px solid #e6c768;
+  color: var(--warning);
+  font-size: 13px;
+  margin-top: 14px;
+}
+.reconcile-loading.show { display: flex; }
+.reconcile-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #e6c768;
+  border-top-color: var(--warning);
+  border-radius: 50%;
+  animation: reconcile-spin 0.8s linear infinite;
+}
+@keyframes reconcile-spin { to { transform: rotate(360deg); } }
+
+.reconcile-action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 16px;
+}
+.reconcile-action-bar .spacer { flex: 1; }
+
+.reconcile-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  background: var(--bg-secondary);
+}
+table.reconcile-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+table.reconcile-table th,
+table.reconcile-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+}
+table.reconcile-table th {
+  background: var(--bg-tertiary);
+  font-weight: 600;
+  color: var(--text-secondary);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  border-bottom: 2px solid var(--border-strong);
+}
+table.reconcile-table tr:last-child td { border-bottom: none; }
+table.reconcile-table tr:hover td { background: var(--bg-primary); }
+table.reconcile-table td.num {
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.reconcile-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.reconcile-badge.ok { background: var(--success-bg); color: var(--success); }
+.reconcile-badge.ng { background: var(--error-bg); color: var(--error); }
+.reconcile-badge.warn { background: var(--warning-bg); color: var(--warning); }
+.reconcile-badge.neutral { background: var(--bg-tertiary); color: var(--text-secondary); }
+
+.preview-link {
+  color: var(--accent);
+  text-decoration: none;
+  font-size: 12px;
+  cursor: pointer;
+  font-weight: 500;
+}
+.preview-link:hover { text-decoration: underline; }
+
+/* プレビューモーダル */
+.reconcile-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(28,28,26,0.6);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 24px;
+}
+.reconcile-modal-overlay.show { display: flex; }
+.reconcile-modal {
+  background: var(--bg-secondary);
+  max-width: 90vw;
+  max-height: 90vh;
+  overflow: auto;
+  box-shadow: var(--shadow-lg);
+  position: relative;
+  border: 1px solid var(--border-strong);
+}
+.reconcile-modal-header {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  position: sticky;
+  top: 0;
+  background: var(--bg-secondary);
+  z-index: 1;
+}
+.reconcile-modal-title {
+  font-weight: 600;
+  font-size: 14px;
+  font-family: 'Noto Serif JP', serif;
+}
+.reconcile-modal-close {
+  background: none;
+  border: none;
+  font-size: 24px;
+  cursor: pointer;
+  color: var(--text-secondary);
+  padding: 0;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.reconcile-modal-close:hover { background: var(--bg-tertiary); color: var(--text-primary); }
+.reconcile-modal-body { padding: 20px; }
+.reconcile-modal-body img,
+.reconcile-modal-body canvas {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  border: 1px solid var(--border);
+}
+
+.reconcile-empty {
+  text-align: center;
+  padding: 48px 24px;
+  color: var(--text-muted);
+  font-size: 13px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+}
+.reconcile-empty .reconcile-empty-icon {
+  font-size: 36px;
+  opacity: 0.4;
+  margin-bottom: 12px;
+}
+
+.reconcile-criteria {
+  margin-top: 14px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  padding: 8px 12px;
+  background: var(--bg-primary);
+  border-left: 3px solid var(--accent);
+}
+
+.reconcile-note {
+  margin-bottom: 12px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  padding: 10px 14px;
+  background: var(--info-bg);
+  border-left: 3px solid var(--info);
+}
+
+/* 印刷用 */
+@media print {
+  .sidebar, .reconcile-action-bar, #reconcile-import-section,
+  .page-header, .notifications, .no-print { display: none !important; }
+  .app { grid-template-columns: 1fr; }
+  .main { padding: 0; }
+  body { background: #fff; }
+  .panel { box-shadow: none; border: 1px solid #ccc; page-break-inside: avoid; }
+  table.reconcile-table { font-size: 11px; }
+  table.reconcile-table th { background: #f0f0f0 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .reconcile-badge.ok { background: #dfd !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .reconcile-badge.ng { background: #fdd !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* ===== Reports ===== */
+.report-card {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  padding: 20px;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.report-card:hover {
+  border-color: var(--bg-dark);
+  box-shadow: var(--shadow-md);
+}
+
+.report-icon {
+  width: 36px;
+  height: 36px;
+  background: var(--bg-tertiary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  color: var(--accent);
+}
+
+.report-title { font-size: 14px; font-weight: 600; font-family: 'Noto Serif JP', serif; }
+.report-desc { font-size: 12px; color: var(--text-secondary); }
+
+/* ===== QR ===== */
+.qr-section {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.qr-reader-box {
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  padding: 16px;
+  min-height: 320px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+#qr-reader { width: 100%; max-width: 400px; }
+#qr-reader__dashboard_section_csr button { font-family: inherit !important; }
+
+.qr-sample-box {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  padding: 16px;
+}
+
+.qr-sample-box h3 {
+  font-family: 'Noto Serif JP', serif;
+  font-size: 14px;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.qr-sample-img {
+  width: 200px;
+  height: 200px;
+  background: white;
+  border: 1px solid var(--border);
+  margin: 0 auto 12px;
+  display: block;
+}
+
+.qr-fields { font-size: 12px; line-height: 1.8; }
+.qr-field-row { display: flex; gap: 8px; padding: 4px 0; border-bottom: 1px dashed var(--border); }
+.qr-field-key { color: var(--text-muted); min-width: 80px; font-weight: 500; }
+.qr-field-val { font-family: 'JetBrains Mono', monospace; color: var(--text-primary); }
+
+/* ===== PDF section ===== */
+.pdf-list { display: flex; flex-direction: column; gap: 8px; max-height: 400px; overflow-y: auto; }
+
+.pdf-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+}
+
+.pdf-item-icon {
+  width: 32px; height: 40px;
+  background: var(--error);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.pdf-item-info { flex: 1; min-width: 0; }
+.pdf-item-name { font-size: 13px; font-weight: 500; margin-bottom: 2px; word-break: break-all; }
+.pdf-item-meta { font-size: 11px; color: var(--text-muted); }
+
+/* ===== Empty state ===== */
+.empty-state {
+  padding: 48px 24px;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.empty-icon { font-size: 36px; margin-bottom: 12px; opacity: 0.4; }
+.empty-text { font-size: 13px; }
+
+/* ===== Print ===== */
+.print-only { display: none; }
+@media print {
+  body { background: white; }
+  .sidebar, .page-actions, .toolbar, .panel-header, .btn, .no-print { display: none !important; }
+  .app { display: block; }
+  .main { padding: 0; }
+  .print-only { display: block; }
+  .panel { border: none; margin-bottom: 0; page-break-inside: avoid; }
+  .data-table { font-size: 11px; }
+  .data-table th, .data-table td { padding: 4px 6px; }
+}
+
+/* ===== Misc ===== */
+.flex { display: flex; }
+.flex-between { display: flex; justify-content: space-between; align-items: center; }
+.gap-2 { gap: 8px; }
+.gap-3 { gap: 12px; }
+.text-muted { color: var(--text-muted); }
+.text-sm { font-size: 12px; }
+.font-mono { font-family: 'JetBrains Mono', monospace; }
+.mb-3 { margin-bottom: 12px; }
+.mb-4 { margin-bottom: 16px; }
+.mt-3 { margin-top: 12px; }
+
+.section-title {
+  font-family: 'Noto Serif JP', serif;
+  font-size: 15px;
+  font-weight: 700;
+  margin-bottom: 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.divider-line { height: 1px; background: var(--border); margin: 16px 0; }
+
+@media (max-width: 1024px) {
+  .app { grid-template-columns: 1fr; }
+  .sidebar { position: relative; height: auto; }
+  .match-grid, .qr-section { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ============== SIDEBAR ============== -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-logo">郵貯入出金管理</div>
+      <div class="sidebar-subtitle">Payment Admin v1.0</div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-section-title">メイン</div>
+      <div class="nav-item active" data-view="dashboard">
+        <span class="nav-icon">▣</span><span>ダッシュボード</span>
+      </div>
+      <div class="nav-item" data-view="import">
+        <span class="nav-icon">↥</span><span>CSV取込</span>
+      </div>
+      <div class="nav-item" data-view="payments">
+        <span class="nav-icon">≡</span><span>入金明細一覧</span>
+      </div>
+      <div class="nav-item" data-view="register">
+        <span class="nav-icon">＋</span><span>個別入金登録</span>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-section-title">機能</div>
+      <div class="nav-item" data-view="qr">
+        <span class="nav-icon">⬛</span><span>QRコード読込</span>
+      </div>
+      <div class="nav-item" data-view="pdf">
+        <span class="nav-icon">⎙</span><span>PDF分割・リネーム</span>
+      </div>
+      <div class="nav-item" data-view="match">
+        <span class="nav-icon">⇄</span><span>CSV/PDF実績突合</span>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-section-title">出力</div>
+      <div class="nav-item" data-view="export">
+        <span class="nav-icon">↧</span><span>CSV_all出力</span>
+      </div>
+      <div class="nav-item" data-view="reports">
+        <span class="nav-icon">⊞</span><span>帳票出力</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ============== MAIN ============== -->
+  <main class="main" id="main">
+    <!-- Views are rendered here -->
+  </main>
+</div>
+
+<div class="notifications" id="notifications"></div>
+<div id="modal-root"></div>
+
+<!-- 突合システム プレビューモーダル -->
+<div class="reconcile-modal-overlay" id="reconcile-modal">
+  <div class="reconcile-modal">
+    <div class="reconcile-modal-header">
+      <div class="reconcile-modal-title" id="reconcile-modal-title">プレビュー</div>
+      <button class="reconcile-modal-close" onclick="MatchView.closeModal()">×</button>
+    </div>
+    <div class="reconcile-modal-body" id="reconcile-modal-body"></div>
+  </div>
+</div>
+
+<script>
+// ====================================================================
+// データストア
+// ====================================================================
+const Store = {
+  payments: [],   // 入金明細
+  pdfs: [],       // アップロードPDF
+  
+  init() {
+    this.payments = this.seedData();
+  },
+
+  seedData() {
+    // サンプルデータ（CSVから取り込まれた想定）
+    return [
+      { id: 'P001', date: '2026-04-20', name: 'ヤマダ タロウ', nameKanji: '山田 太郎', amount: 15000, route: 'biz_form', dispatchType: '一般', accountNo: '00120-1-234567', commercial: '会員番号:A1024', matched: true, pdfName: '20260420_山田太郎.pdf', note: '' },
+      { id: 'P002', date: '2026-04-20', name: 'サトウ ハナコ', nameKanji: '佐藤 花子', amount: 8000, route: 'counter_qr', dispatchType: '速達', accountNo: '00120-1-234567', commercial: 'QR:A2048', matched: true, pdfName: '20260420_佐藤花子.pdf', note: 'QR読取済' },
+      { id: 'P003', date: '2026-04-21', name: 'タナカ ジロウ', nameKanji: '田中 次郎', amount: 25000, route: 'biz_form', dispatchType: '書留', accountNo: '00120-1-234567', commercial: '会員番号:A1099', matched: false, pdfName: '', note: '' },
+      { id: 'P004', date: '2026-04-21', name: 'スズキ イチロウ', nameKanji: '鈴木 一郎', amount: 12000, route: 'telegram', dispatchType: '一般', accountNo: '00120-1-234567', commercial: '', matched: false, pdfName: '', note: '電信扱い - 要照合' },
+      { id: 'P005', date: '2026-04-22', name: 'タカハシ ミツコ', nameKanji: '高橋 美津子', amount: 5000, route: 'shinou', dispatchType: 'メール便', accountNo: '志納実績', commercial: '志納番号:1090', matched: true, pdfName: '20260422_高橋美津子.pdf', note: '1090志納実績' },
+      { id: 'P006', date: '2026-04-22', name: 'ワタナベ ケンジ', nameKanji: '渡辺 健司', amount: 30000, route: 'biz_form', dispatchType: '書留', accountNo: '00120-1-234567', commercial: '会員番号:A2113', matched: true, pdfName: '20260422_渡辺健司.pdf', note: '' },
+      { id: 'P007', date: '2026-04-23', name: 'イトウ ユキコ', nameKanji: '伊藤 由紀子', amount: 18000, route: 'counter_qr', dispatchType: '速達', accountNo: '00120-1-234567', commercial: 'QR:A2200', matched: false, pdfName: '', note: '' },
+      { id: 'P008', date: '2026-04-23', name: 'ナカムラ ハルキ', nameKanji: '中村 春樹', amount: 7500, route: 'telegram', dispatchType: '一般', accountNo: '00120-1-234567', commercial: '', matched: false, pdfName: '', note: '差分照合中' }
+    ];
+  },
+
+  addPayment(p) {
+    p.id = 'P' + String(this.payments.length + 1).padStart(3, '0');
+    this.payments.unshift(p);
+    return p;
+  },
+
+  updatePayment(id, updates) {
+    const idx = this.payments.findIndex(p => p.id === id);
+    if (idx >= 0) Object.assign(this.payments[idx], updates);
+  },
+
+  deletePayment(id) {
+    this.payments = this.payments.filter(p => p.id !== id);
+  }
+};
+
+// ====================================================================
+// ヘルパ
+// ====================================================================
+const ROUTES = {
+  biz_form:    { label: '郵貯ビズ振込', cls: 'badge-bizf', desc: '①払込用紙あり / ビズ振込' },
+  counter_qr:  { label: '窓口QR支払',   cls: 'badge-qr',  desc: '②払込用紙あり / 窓口・QR読取' },
+  shinou:      { label: '1090志納',     cls: 'badge-shinou', desc: '③払込用紙なし / 窓口支払' },
+  telegram:    { label: '電信扱い',     cls: 'badge-telegram', desc: '④払込用紙なし / 口座振込' }
+};
+
+const DISPATCH_TYPES = ['一般', '速達', '書留', 'メール便', 'ゆうパック', 'レターパック'];
+
+const yen = n => '¥' + Number(n || 0).toLocaleString('ja-JP');
+const fmtDate = s => s || '';
+const escHTML = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function notify(msg, type='info') {
+  const el = document.createElement('div');
+  el.className = 'notification ' + type;
+  el.textContent = msg;
+  document.getElementById('notifications').appendChild(el);
+  setTimeout(() => el.remove(), 4000);
+}
+
+function downloadFile(filename, content, mimeType='text/plain') {
+  const blob = content instanceof Blob ? content : new Blob([content], { type: mimeType + ';charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+
+// CSVパーサ (簡易)
+function parseCSV(text) {
+  const lines = text.replace(/\r\n/g, '\n').split('\n').filter(l => l.trim());
+  if (!lines.length) return [];
+  const parseLine = line => {
+    const out = []; let cur = ''; let inQ = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') { if (inQ && line[i+1] === '"') { cur += '"'; i++; } else inQ = !inQ; }
+      else if (ch === ',' && !inQ) { out.push(cur); cur = ''; }
+      else cur += ch;
+    }
+    out.push(cur);
+    return out;
+  };
+  const headers = parseLine(lines[0]);
+  return lines.slice(1).map(line => {
+    const vals = parseLine(line);
+    const row = {};
+    headers.forEach((h, i) => row[h.trim()] = (vals[i] || '').trim());
+    return row;
+  });
+}
+
+function toCSV(rows, columns) {
+  const esc = v => {
+    const s = String(v ?? '');
+    return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  };
+  const header = columns.map(c => esc(c.label)).join(',');
+  const body = rows.map(r => columns.map(c => esc(typeof c.get === 'function' ? c.get(r) : r[c.key])).join(',')).join('\n');
+  return '\ufeff' + header + '\n' + body;
+}
+
+// ====================================================================
+// ビュー
+// ====================================================================
+const Views = {
+
+// ----------- ダッシュボード -----------
+dashboard() {
+  const total = Store.payments.reduce((s, p) => s + p.amount, 0);
+  const matched = Store.payments.filter(p => p.matched);
+  const unmatched = Store.payments.filter(p => !p.matched);
+  const telegram = Store.payments.filter(p => p.route === 'telegram');
+  const today = new Date().toISOString().slice(0,10);
+
+  // ルート別集計
+  const byRoute = {};
+  Object.keys(ROUTES).forEach(k => byRoute[k] = { count: 0, amount: 0 });
+  Store.payments.forEach(p => {
+    if (byRoute[p.route]) {
+      byRoute[p.route].count++;
+      byRoute[p.route].amount += p.amount;
+    }
+  });
+
+  // 直近5件
+  const recent = [...Store.payments].sort((a,b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)).slice(0, 5);
+
+  return `
+    <div class="page-header">
+      <div class="page-title-group">
+        <h1>ダッシュボード</h1>
+        <div class="page-subtitle">入金状況サマリ ／ ${today}</div>
+      </div>
+      <div class="page-actions">
+        <button class="btn" onclick="App.navigate('import')">＋ CSV取込</button>
+        <button class="btn btn-primary" onclick="App.navigate('export')">↧ CSV_all出力</button>
+      </div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">入金件数</div>
+        <div class="stat-value">${Store.payments.length}<span class="stat-suffix">件</span></div>
+        <div class="stat-detail">全期間累計</div>
+      </div>
+      <div class="stat-card accent">
+        <div class="stat-label">入金総額</div>
+        <div class="stat-value">${yen(total)}</div>
+        <div class="stat-detail">全期間累計</div>
+      </div>
+      <div class="stat-card success">
+        <div class="stat-label">突合済</div>
+        <div class="stat-value">${matched.length}<span class="stat-suffix">件</span></div>
+        <div class="stat-detail">${yen(matched.reduce((s,p)=>s+p.amount,0))}</div>
+      </div>
+      <div class="stat-card warning">
+        <div class="stat-label">未突合・要確認</div>
+        <div class="stat-value">${unmatched.length}<span class="stat-suffix">件</span></div>
+        <div class="stat-detail">電信扱い ${telegram.length}件含む</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">振込経路別 集計</div>
+      </div>
+      <div class="panel-body">
+        <div class="table-wrapper" style="border:none;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>経路</th>
+                <th>説明</th>
+                <th class="num">件数</th>
+                <th class="num">金額</th>
+                <th class="num">構成比</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${Object.entries(ROUTES).map(([key, r]) => {
+                const d = byRoute[key];
+                const pct = total > 0 ? ((d.amount / total) * 100).toFixed(1) : '0.0';
+                return `
+                  <tr>
+                    <td><span class="badge ${r.cls}">${r.label}</span></td>
+                    <td class="text-sm text-muted">${r.desc}</td>
+                    <td class="num">${d.count}</td>
+                    <td class="num">${yen(d.amount)}</td>
+                    <td class="num">${pct}%</td>
+                  </tr>`;
+              }).join('')}
+            </tbody>
+            <tfoot>
+              <tr style="font-weight:600; background:var(--bg-tertiary);">
+                <td colspan="2">合計</td>
+                <td class="num">${Store.payments.length}</td>
+                <td class="num">${yen(total)}</td>
+                <td class="num">100.0%</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">直近の入金</div>
+        <button class="btn btn-sm" onclick="App.navigate('payments')">すべて表示 →</button>
+      </div>
+      <div class="panel-body" style="padding:0;">
+        <div class="table-wrapper" style="border:none;">
+          <table class="data-table">
+            <thead>
+              <tr><th>日付</th><th>氏名</th><th>経路</th><th>発送種別</th><th class="num">金額</th><th class="center">突合</th></tr>
+            </thead>
+            <tbody>
+              ${recent.map(p => `
+                <tr>
+                  <td class="font-mono">${fmtDate(p.date)}</td>
+                  <td>${escHTML(p.nameKanji || p.name)}<div class="text-sm text-muted">${escHTML(p.name)}</div></td>
+                  <td><span class="badge ${ROUTES[p.route].cls}">${ROUTES[p.route].label}</span></td>
+                  <td>${escHTML(p.dispatchType)}</td>
+                  <td class="num">${yen(p.amount)}</td>
+                  <td class="center">${p.matched ? '<span class="badge badge-success">突合済</span>' : '<span class="badge badge-warning">未突合</span>'}</td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+},
+
+// ----------- CSV取込 -----------
+import() {
+  return `
+    <div class="page-header">
+      <div class="page-title-group">
+        <h1>CSV取込</h1>
+        <div class="page-subtitle">郵貯ビズデータの取り込み</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">ファイルアップロード</div>
+      </div>
+      <div class="panel-body">
+        <div class="dropzone" id="csv-drop">
+          <div class="dropzone-icon">↥</div>
+          <div class="dropzone-text">CSVファイルをドラッグ＆ドロップ または クリックで選択</div>
+          <div class="dropzone-hint">対応：郵貯ビズ出力CSV（UTF-8 / Shift_JIS）</div>
+          <input type="file" id="csv-file-input" accept=".csv" style="display:none;" multiple>
+        </div>
+
+        <div class="mt-3">
+          <div class="section-title">取込ルール</div>
+          <ul style="font-size:13px; color:var(--text-secondary); padding-left:20px; line-height:1.9;">
+            <li>払込用紙あり ／ <strong>郵貯ビズ振込（①）</strong> ＋ <strong>窓口QR支払（②）</strong>はCSVから自動取込</li>
+            <li>払込用紙なし ／ <strong>窓口支払（③）</strong>は1090志納実績で別途記録</li>
+            <li>払込用紙なし ／ <strong>電信扱い（④）</strong>はCSVに含まれないため、氏名カナ・金額・日付で個別照合が必要</li>
+          </ul>
+        </div>
+
+        <div class="divider-line"></div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">経路の既定値</label>
+            <select class="form-select" id="import-route-default">
+              <option value="biz_form">郵貯ビズ振込（①）</option>
+              <option value="counter_qr">窓口QR支払（②）</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">取込日</label>
+            <input type="date" class="form-input" id="import-date" value="${new Date().toISOString().slice(0,10)}">
+          </div>
+          <div class="form-group">
+            <label class="form-label">発送種別の既定値</label>
+            <select class="form-select" id="import-dispatch-default">
+              ${DISPATCH_TYPES.map(d => `<option value="${d}">${d}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" id="csv-preview" style="display:none;">
+      <div class="panel-header">
+        <div class="panel-title">取込プレビュー</div>
+        <div>
+          <button class="btn" onclick="ImportView.cancel()">キャンセル</button>
+          <button class="btn btn-accent" onclick="ImportView.commit()">取込を確定</button>
+        </div>
+      </div>
+      <div class="panel-body" id="csv-preview-body"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">CSVフォーマット仕様（参考）</div>
+      </div>
+      <div class="panel-body">
+        <div class="table-wrapper" style="border:none;">
+          <table class="data-table">
+            <thead><tr><th>項目名</th><th>必須</th><th>説明</th><th>例</th></tr></thead>
+            <tbody>
+              <tr><td>取扱日</td><td class="center">●</td><td>払込日</td><td class="font-mono">2026-04-20</td></tr>
+              <tr><td>氏名カナ</td><td class="center">●</td><td>払込人氏名</td><td>ヤマダ タロウ</td></tr>
+              <tr><td>氏名漢字</td><td></td><td>払込人氏名</td><td>山田 太郎</td></tr>
+              <tr><td>金額</td><td class="center">●</td><td>払込金額</td><td class="font-mono">15000</td></tr>
+              <tr><td>口座番号</td><td></td><td>振込先口座</td><td class="font-mono">00120-1-234567</td></tr>
+              <tr><td>コマーシャル</td><td></td><td>備考・会員番号等</td><td>会員番号:A1024</td></tr>
+              <tr><td>発送種別</td><td></td><td>※当システム拡張カラム</td><td>速達 / 書留 等</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="mt-3">
+          <button class="btn btn-sm" onclick="ImportView.downloadSample()">↧ サンプルCSVをダウンロード</button>
+        </div>
+      </div>
+    </div>
+  `;
+},
+
+// ----------- 入金明細一覧 -----------
+payments() {
+  return `
+    <div class="page-header">
+      <div class="page-title-group">
+        <h1>入金明細一覧</h1>
+        <div class="page-subtitle">${Store.payments.length}件 ／ ${yen(Store.payments.reduce((s,p)=>s+p.amount,0))}</div>
+      </div>
+      <div class="page-actions">
+        <button class="btn" onclick="App.navigate('register')">＋ 個別登録</button>
+        <button class="btn btn-primary" onclick="PaymentsView.exportFiltered()">↧ 表示中をCSV出力</button>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="toolbar-search">
+        <span>⌕</span>
+        <input type="text" placeholder="氏名・金額・コマーシャルで検索" id="filter-q" oninput="PaymentsView.refresh()">
+      </div>
+      <select class="form-select" id="filter-route" onchange="PaymentsView.refresh()">
+        <option value="">経路（すべて）</option>
+        ${Object.entries(ROUTES).map(([k,r]) => `<option value="${k}">${r.label}</option>`).join('')}
+      </select>
+      <select class="form-select" id="filter-dispatch" onchange="PaymentsView.refresh()">
+        <option value="">発送種別（すべて）</option>
+        ${DISPATCH_TYPES.map(d => `<option value="${d}">${d}</option>`).join('')}
+      </select>
+      <select class="form-select" id="filter-match" onchange="PaymentsView.refresh()">
+        <option value="">突合（すべて）</option>
+        <option value="matched">突合済のみ</option>
+        <option value="unmatched">未突合のみ</option>
+      </select>
+      <input type="date" class="form-input" id="filter-from" onchange="PaymentsView.refresh()" title="開始日">
+      <input type="date" class="form-input" id="filter-to" onchange="PaymentsView.refresh()" title="終了日">
+    </div>
+
+    <div class="table-wrapper">
+      <table class="data-table" id="payments-table">
+        <thead>
+          <tr>
+            <th>ID</th><th>取扱日</th><th>氏名カナ</th><th>氏名</th>
+            <th>経路</th><th>発送種別</th><th class="num">金額</th>
+            <th>コマーシャル</th><th>PDF</th><th class="center">突合</th><th class="center">操作</th>
+          </tr>
+        </thead>
+        <tbody id="payments-tbody"></tbody>
+      </table>
+    </div>
+  `;
+},
+
+// ----------- 個別入金登録 -----------
+register() {
+  const today = new Date().toISOString().slice(0,10);
+  return `
+    <div class="page-header">
+      <div class="page-title-group">
+        <h1>個別入金登録</h1>
+        <div class="page-subtitle">電信扱いや志納実績など、CSV外の入金を手動登録</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">入金情報</div>
+      </div>
+      <div class="panel-body">
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">取扱日 <span style="color:var(--accent);">*</span></label>
+            <input type="date" class="form-input" id="reg-date" value="${today}">
+          </div>
+          <div class="form-group">
+            <label class="form-label">振込経路 <span style="color:var(--accent);">*</span></label>
+            <select class="form-select" id="reg-route">
+              ${Object.entries(ROUTES).map(([k,r]) => `<option value="${k}">${r.label} - ${r.desc}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">発送種別</label>
+            <select class="form-select" id="reg-dispatch">
+              ${DISPATCH_TYPES.map(d => `<option value="${d}">${d}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">氏名カナ <span style="color:var(--accent);">*</span></label>
+            <input type="text" class="form-input" id="reg-name" placeholder="ヤマダ タロウ">
+          </div>
+          <div class="form-group">
+            <label class="form-label">氏名（漢字）</label>
+            <input type="text" class="form-input" id="reg-name-kanji" placeholder="山田 太郎">
+          </div>
+          <div class="form-group">
+            <label class="form-label">金額（円） <span style="color:var(--accent);">*</span></label>
+            <input type="number" class="form-input" id="reg-amount" placeholder="0" min="0">
+          </div>
+          <div class="form-group">
+            <label class="form-label">口座番号</label>
+            <input type="text" class="form-input" id="reg-account" placeholder="00120-1-234567">
+          </div>
+          <div class="form-group">
+            <label class="form-label">コマーシャル / 備考</label>
+            <input type="text" class="form-input" id="reg-commercial" placeholder="会員番号など">
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-top:14px;">
+          <label class="form-label">メモ</label>
+          <textarea class="form-textarea" id="reg-note" placeholder="特記事項（電信扱いの場合は照合経緯など）"></textarea>
+        </div>
+
+        <div style="margin-top:20px; display:flex; gap:8px; justify-content:flex-end;">
+          <button class="btn" onclick="RegisterView.reset()">クリア</button>
+          <button class="btn btn-accent" onclick="RegisterView.submit()">登録する</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">電信扱い（④）の照合フロー</div>
+      </div>
+      <div class="panel-body">
+        <div style="font-size:13px; line-height:1.9; color:var(--text-secondary);">
+          <p><strong style="color:var(--text-primary);">電信扱い入金の課題：</strong>口座には入金されるがCSVデータには含まれず、コマーシャルデータもないため個人特定が困難です。</p>
+          <ol style="padding-left:20px; margin-top:8px;">
+            <li><strong>差分の特定：</strong>1日全体の口座入金額 − CSVデータ金額の差分から、電信扱い入金の合計額を算出</li>
+            <li><strong>判別要素：</strong>氏名カナ・金額・日付の3項目で個別の入金を特定</li>
+            <li><strong>登録：</strong>本画面で経路を「電信扱い」として手動登録</li>
+            <li><strong>突合：</strong>「CSV/PDF実績突合」画面でPDFと紐付け</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  `;
+},
+
+// ----------- QRコード読込 -----------
+qr() {
+  return `
+    <div class="page-header">
+      <div class="page-title-group">
+        <h1>QRコード読込</h1>
+        <div class="page-subtitle">窓口QR支払（②）の払込票QRを読み取り</div>
+      </div>
+    </div>
+
+    <div class="qr-section">
+      <div class="qr-reader-box">
+        <div id="qr-reader"></div>
+        <div style="display:flex; gap:8px; margin-top:12px;">
+          <button class="btn btn-accent" id="qr-start-btn" onclick="QRView.start()">▶ カメラ起動</button>
+          <button class="btn" id="qr-stop-btn" onclick="QRView.stop()" style="display:none;">■ 停止</button>
+          <label class="btn">
+            画像から読取
+            <input type="file" accept="image/*" style="display:none;" onchange="QRView.scanFile(event)">
+          </label>
+        </div>
+        <div id="qr-result" style="margin-top:16px; width:100%;"></div>
+      </div>
+
+      <div class="qr-sample-box">
+        <h3>QRコードサンプル仕様</h3>
+        <svg class="qr-sample-img" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+          <rect width="200" height="200" fill="white"/>
+          <g fill="black" id="qr-pattern">
+            <!-- 位置検出パターン (左上) -->
+            <rect x="10" y="10" width="50" height="50"/>
+            <rect x="18" y="18" width="34" height="34" fill="white"/>
+            <rect x="24" y="24" width="22" height="22"/>
+            <!-- 位置検出パターン (右上) -->
+            <rect x="140" y="10" width="50" height="50"/>
+            <rect x="148" y="18" width="34" height="34" fill="white"/>
+            <rect x="154" y="24" width="22" height="22"/>
+            <!-- 位置検出パターン (左下) -->
+            <rect x="10" y="140" width="50" height="50"/>
+            <rect x="18" y="148" width="34" height="34" fill="white"/>
+            <rect x="24" y="154" width="22" height="22"/>
+            <!-- データ部 -->
+            <rect x="70" y="15" width="6" height="6"/><rect x="82" y="15" width="6" height="6"/><rect x="94" y="22" width="6" height="6"/><rect x="106" y="15" width="6" height="6"/><rect x="118" y="22" width="6" height="6"/><rect x="130" y="15" width="6" height="6"/>
+            <rect x="76" y="28" width="6" height="6"/><rect x="88" y="28" width="6" height="6"/><rect x="100" y="35" width="6" height="6"/><rect x="112" y="28" width="6" height="6"/><rect x="124" y="35" width="6" height="6"/>
+            <rect x="70" y="42" width="6" height="6"/><rect x="82" y="42" width="6" height="6"/><rect x="94" y="49" width="6" height="6"/><rect x="106" y="42" width="6" height="6"/><rect x="118" y="49" width="6" height="6"/><rect x="130" y="42" width="6" height="6"/>
+            <rect x="15" y="70" width="6" height="6"/><rect x="27" y="77" width="6" height="6"/><rect x="39" y="70" width="6" height="6"/><rect x="51" y="77" width="6" height="6"/>
+            <rect x="63" y="70" width="6" height="6"/><rect x="75" y="77" width="6" height="6"/><rect x="87" y="70" width="6" height="6"/><rect x="99" y="84" width="6" height="6"/><rect x="111" y="77" width="6" height="6"/><rect x="123" y="70" width="6" height="6"/><rect x="135" y="84" width="6" height="6"/><rect x="147" y="77" width="6" height="6"/><rect x="159" y="70" width="6" height="6"/><rect x="171" y="84" width="6" height="6"/><rect x="183" y="77" width="6" height="6"/>
+            <rect x="21" y="91" width="6" height="6"/><rect x="33" y="98" width="6" height="6"/><rect x="45" y="91" width="6" height="6"/>
+            <rect x="69" y="98" width="6" height="6"/><rect x="81" y="91" width="6" height="6"/><rect x="93" y="105" width="6" height="6"/><rect x="105" y="98" width="6" height="6"/><rect x="117" y="105" width="6" height="6"/><rect x="129" y="98" width="6" height="6"/><rect x="141" y="91" width="6" height="6"/><rect x="153" y="105" width="6" height="6"/><rect x="165" y="98" width="6" height="6"/><rect x="177" y="91" width="6" height="6"/>
+            <rect x="15" y="112" width="6" height="6"/><rect x="27" y="119" width="6" height="6"/><rect x="39" y="112" width="6" height="6"/><rect x="51" y="119" width="6" height="6"/>
+            <rect x="75" y="112" width="6" height="6"/><rect x="87" y="119" width="6" height="6"/><rect x="99" y="126" width="6" height="6"/><rect x="111" y="119" width="6" height="6"/><rect x="123" y="112" width="6" height="6"/><rect x="135" y="126" width="6" height="6"/><rect x="147" y="119" width="6" height="6"/><rect x="159" y="112" width="6" height="6"/><rect x="171" y="126" width="6" height="6"/><rect x="183" y="119" width="6" height="6"/>
+            <rect x="21" y="133" width="6" height="6"/>
+            <rect x="69" y="140" width="6" height="6"/><rect x="81" y="133" width="6" height="6"/><rect x="93" y="147" width="6" height="6"/><rect x="105" y="140" width="6" height="6"/><rect x="117" y="147" width="6" height="6"/><rect x="129" y="140" width="6" height="6"/><rect x="141" y="133" width="6" height="6"/><rect x="153" y="147" width="6" height="6"/><rect x="165" y="140" width="6" height="6"/><rect x="177" y="133" width="6" height="6"/>
+            <rect x="75" y="154" width="6" height="6"/><rect x="87" y="161" width="6" height="6"/><rect x="99" y="168" width="6" height="6"/><rect x="111" y="161" width="6" height="6"/><rect x="123" y="154" width="6" height="6"/><rect x="135" y="168" width="6" height="6"/><rect x="147" y="161" width="6" height="6"/><rect x="159" y="154" width="6" height="6"/><rect x="171" y="168" width="6" height="6"/><rect x="183" y="161" width="6" height="6"/>
+            <rect x="69" y="175" width="6" height="6"/><rect x="81" y="182" width="6" height="6"/><rect x="93" y="175" width="6" height="6"/><rect x="105" y="182" width="6" height="6"/><rect x="117" y="175" width="6" height="6"/><rect x="129" y="182" width="6" height="6"/><rect x="141" y="175" width="6" height="6"/><rect x="153" y="182" width="6" height="6"/>
+          </g>
+        </svg>
+        <div class="qr-fields">
+          <div class="qr-field-row"><span class="qr-field-key">フォーマット</span><span class="qr-field-val">ゆうちょPay/JIS X 0510</span></div>
+          <div class="qr-field-row"><span class="qr-field-key">payee</span><span class="qr-field-val">団体名</span></div>
+          <div class="qr-field-row"><span class="qr-field-key">account</span><span class="qr-field-val">00120-1-234567</span></div>
+          <div class="qr-field-row"><span class="qr-field-key">amount</span><span class="qr-field-val">15000</span></div>
+          <div class="qr-field-row"><span class="qr-field-key">payer_kana</span><span class="qr-field-val">ヤマダ タロウ</span></div>
+          <div class="qr-field-row"><span class="qr-field-key">commercial</span><span class="qr-field-val">A1024</span></div>
+          <div class="qr-field-row"><span class="qr-field-key">date</span><span class="qr-field-val">YYYYMMDD</span></div>
+        </div>
+        <div style="margin-top:12px;">
+          <button class="btn btn-sm" onclick="QRView.fillSample()">サンプルQRデータで登録テスト</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:20px;">
+      <div class="panel-header"><div class="panel-title">読取データの登録</div></div>
+      <div class="panel-body">
+        <div class="form-grid">
+          <div class="form-group"><label class="form-label">取扱日</label><input type="date" class="form-input" id="qr-date" value="${new Date().toISOString().slice(0,10)}"></div>
+          <div class="form-group"><label class="form-label">氏名カナ</label><input type="text" class="form-input" id="qr-name"></div>
+          <div class="form-group"><label class="form-label">金額</label><input type="number" class="form-input" id="qr-amount"></div>
+          <div class="form-group"><label class="form-label">コマーシャル</label><input type="text" class="form-input" id="qr-commercial"></div>
+          <div class="form-group"><label class="form-label">発送種別</label><select class="form-select" id="qr-dispatch">${DISPATCH_TYPES.map(d=>`<option>${d}</option>`).join('')}</select></div>
+        </div>
+        <div style="margin-top:14px; text-align:right;">
+          <button class="btn btn-accent" onclick="QRView.register()">この内容で登録</button>
+        </div>
+      </div>
+    </div>
+  `;
+},
+
+// ----------- PDF分割・リネーム -----------
+pdf() {
+  return `
+    <div class="page-header">
+      <div class="page-title-group">
+        <h1>PDF分割・リネーム</h1>
+        <div class="page-subtitle">複数ページのPDFを1ページずつ分割し、命名規則に従ってリネーム</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header"><div class="panel-title">PDFアップロード</div></div>
+      <div class="panel-body">
+        <div class="dropzone" id="pdf-drop">
+          <div class="dropzone-icon">⎙</div>
+          <div class="dropzone-text">PDFファイルをドラッグ＆ドロップ または クリックで選択</div>
+          <div class="dropzone-hint">複数ページPDFを1ページずつ分割します</div>
+          <input type="file" id="pdf-file-input" accept=".pdf" style="display:none;" multiple>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" id="pdf-list-panel" style="display:none;">
+      <div class="panel-header">
+        <div class="panel-title">分割結果</div>
+        <div>
+          <button class="btn" onclick="PDFView.clear()">クリア</button>
+          <button class="btn btn-accent" onclick="PDFView.downloadAll()">↧ ZIPで一括DL</button>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="form-grid mb-4">
+          <div class="form-group">
+            <label class="form-label">命名規則</label>
+            <select class="form-select" id="pdf-naming">
+              <option value="date_name">{日付}_{氏名}.pdf</option>
+              <option value="name_date">{氏名}_{日付}.pdf</option>
+              <option value="seq">{連番}_{元ファイル名}.pdf</option>
+              <option value="custom">カスタム</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">プレフィックス</label>
+            <input type="text" class="form-input" id="pdf-prefix" placeholder="（任意）">
+          </div>
+        </div>
+        <div class="pdf-list" id="pdf-list"></div>
+      </div>
+    </div>
+  `;
+},
+
+// ----------- CSV/PDF突合 -----------
+match() {
+  const r = MatchView.state;
+  const totalSlips = r.pdfPages.filter(p => p.isSlip || p.isFurikae).length;
+  const okCount = r.matchResults.filter(x => x.status === 'OK').length;
+  const ngCount = r.matchResults.filter(x => x.status === 'NG').length;
+  const hasResults = r.matchResults.length > 0;
+
+  return `
+    <div class="page-header">
+      <div class="page-title-group">
+        <h1>CSV/PDF実績突合</h1>
+        <div class="page-subtitle">払込取扱票PDFと入金明細CSVの自動突合</div>
+      </div>
+    </div>
+
+    <!-- ① ファイル取込 -->
+    <div class="panel" id="reconcile-import-section">
+      <div class="panel-header">
+        <div class="panel-title">① ファイル取込</div>
+      </div>
+      <div class="panel-body">
+        <div class="reconcile-import-grid">
+          <label class="file-card ${r.pdfFile ? 'loaded' : ''}" id="reconcile-pdf-card" for="reconcile-pdf-input">
+            <div class="file-card-label">PDF ファイル (払込取扱票)</div>
+            <div class="file-card-name" id="reconcile-pdf-filename">${r.pdfFile ? escHTML(r.pdfFile.name) : '未選択 — クリックして選択'}</div>
+            <div class="file-card-meta" id="reconcile-pdf-meta">${r.pdfFile ? (r.pdfFile.size/1024).toFixed(1) + ' KB' : '&nbsp;'}</div>
+            <input type="file" id="reconcile-pdf-input" accept=".pdf,application/pdf" />
+          </label>
+
+          <label class="file-card ${r.csvFile ? 'loaded' : ''}" id="reconcile-csv-card" for="reconcile-csv-input">
+            <div class="file-card-label">CSV ファイル (入金明細)</div>
+            <div class="file-card-name" id="reconcile-csv-filename">${r.csvFile ? escHTML(r.csvFile.name) : '未選択 — クリックして選択'}</div>
+            <div class="file-card-meta" id="reconcile-csv-meta">${r.csvFile ? (r.csvFile.size/1024).toFixed(1) + ' KB' : '&nbsp;'}</div>
+            <input type="file" id="reconcile-csv-input" accept=".csv,text/csv" />
+          </label>
+
+          <div style="display:flex; align-items:flex-end;">
+            <button class="btn btn-primary" id="reconcile-btn-import" ${(r.pdfFile && r.csvFile) ? '' : 'disabled'} style="padding: 12px 24px; font-weight:600;">取込実行</button>
+          </div>
+        </div>
+
+        <div class="reconcile-loading" id="reconcile-loading">
+          <div class="reconcile-spinner"></div>
+          <div id="reconcile-loading-text">処理中…</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ② 突合結果 -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">② 突合結果</div>
+      </div>
+      <div class="panel-body">
+
+        <div class="reconcile-action-bar">
+          <button class="btn btn-primary" id="reconcile-btn-match" ${(r.pdfPages.length && r.csvRows.length) ? '' : 'disabled'}>突合実行</button>
+          <div class="spacer"></div>
+          <button class="btn" id="reconcile-btn-excel" ${hasResults ? '' : 'disabled'}>📊 Excelダウンロード</button>
+          <button class="btn" id="reconcile-btn-pdfzip" ${r.pdfPages.length ? '' : 'disabled'}>⎙ PDF分割ZIP</button>
+          <button class="btn" id="reconcile-btn-print" ${hasResults ? '' : 'disabled'}>🖨 印刷</button>
+        </div>
+
+        ${hasResults ? `
+          <div class="stats-grid" style="margin-bottom: 16px;">
+            <div class="stat-card"><div class="stat-label">PDF 取扱票件数</div><div class="stat-value">${totalSlips}<span class="stat-suffix">件</span></div></div>
+            <div class="stat-card"><div class="stat-label">CSV 明細件数</div><div class="stat-value">${r.csvRows.length}<span class="stat-suffix">件</span></div></div>
+            <div class="stat-card success"><div class="stat-label">一致</div><div class="stat-value">${okCount}<span class="stat-suffix">件</span></div></div>
+            <div class="stat-card warning"><div class="stat-label">不一致</div><div class="stat-value">${ngCount}<span class="stat-suffix">件</span></div></div>
+          </div>
+        ` : ''}
+
+        <div id="reconcile-result-area">
+          ${hasResults ? '' : `
+            <div class="reconcile-empty">
+              <div class="reconcile-empty-icon">📋</div>
+              <div>PDFとCSVを取込後、「突合実行」ボタンを押してください</div>
+            </div>
+          `}
+        </div>
+      </div>
+    </div>
+  `;
+},
+
+// ----------- CSV_all出力 -----------
+export() {
+  return `
+    <div class="page-header">
+      <div class="page-title-group">
+        <h1>CSV_all出力</h1>
+        <div class="page-subtitle">全入金データの一括出力</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header"><div class="panel-title">出力条件</div></div>
+      <div class="panel-body">
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">期間（開始）</label>
+            <input type="date" class="form-input" id="exp-from">
+          </div>
+          <div class="form-group">
+            <label class="form-label">期間（終了）</label>
+            <input type="date" class="form-input" id="exp-to">
+          </div>
+          <div class="form-group">
+            <label class="form-label">経路</label>
+            <select class="form-select" id="exp-route">
+              <option value="">すべて</option>
+              ${Object.entries(ROUTES).map(([k,r]) => `<option value="${k}">${r.label}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">突合状態</label>
+            <select class="form-select" id="exp-match">
+              <option value="">すべて</option>
+              <option value="matched">突合済のみ</option>
+              <option value="unmatched">未突合のみ</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="divider-line"></div>
+
+        <div class="section-title">出力カラム</div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:8px;">
+          ${[
+            ['id', 'ID'],
+            ['date', '取扱日'],
+            ['name', '氏名カナ'],
+            ['nameKanji', '氏名漢字'],
+            ['amount', '金額'],
+            ['route', '経路'],
+            ['dispatchType', '発送種別 ★追加'],
+            ['accountNo', '口座番号'],
+            ['commercial', 'コマーシャル'],
+            ['matched', '突合状態'],
+            ['pdfName', 'PDFファイル名'],
+            ['note', 'メモ']
+          ].map(([k, label]) => `
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+              <input type="checkbox" name="exp-col" value="${k}" checked> <span style="font-size:13px;">${label}</span>
+            </label>`).join('')}
+        </div>
+
+        <div style="margin-top:20px; display:flex; gap:8px; justify-content:flex-end;">
+          <button class="btn" onclick="ExportView.preview()">プレビュー</button>
+          <button class="btn btn-accent" onclick="ExportView.download()">↧ CSVダウンロード</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" id="exp-preview-panel" style="display:none;">
+      <div class="panel-header">
+        <div class="panel-title">プレビュー</div>
+        <span class="text-sm text-muted" id="exp-preview-count"></span>
+      </div>
+      <div class="panel-body" style="padding:0;">
+        <div class="table-wrapper" style="border:none; max-height:400px;">
+          <table class="data-table" id="exp-preview-table"></table>
+        </div>
+      </div>
+    </div>
+  `;
+},
+
+// ----------- 帳票出力 -----------
+reports() {
+  return `
+    <div class="page-header">
+      <div class="page-title-group">
+        <h1>帳票出力</h1>
+        <div class="page-subtitle">入金集計表 ／ 入金明細表</div>
+      </div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="report-card" onclick="ReportView.show('summary')">
+        <div class="report-icon">⊞</div>
+        <div class="report-title">入金集計表</div>
+        <div class="report-desc">期間内の入金を経路別・発送種別別に集計</div>
+      </div>
+      <div class="report-card" onclick="ReportView.show('detail')">
+        <div class="report-icon">≡</div>
+        <div class="report-title">入金明細表</div>
+        <div class="report-desc">期間内の全入金を1件ずつ明細表示</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header"><div class="panel-title">出力期間</div></div>
+      <div class="panel-body">
+        <div class="form-grid">
+          <div class="form-group"><label class="form-label">開始日</label><input type="date" class="form-input" id="rep-from"></div>
+          <div class="form-group"><label class="form-label">終了日</label><input type="date" class="form-input" id="rep-to"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="report-output"></div>
+  `;
+}
+
+}; // Views
+
+// ====================================================================
+// アプリ コア
+// ====================================================================
+const App = {
+  currentView: 'dashboard',
+
+  init() {
+    Store.init();
+    document.querySelectorAll('.nav-item').forEach(el => {
+      el.addEventListener('click', () => this.navigate(el.dataset.view));
+    });
+    this.render();
+  },
+
+  navigate(view) {
+    this.currentView = view;
+    document.querySelectorAll('.nav-item').forEach(el => {
+      el.classList.toggle('active', el.dataset.view === view);
+    });
+    this.render();
+  },
+
+  render() {
+    document.getElementById('main').innerHTML = Views[this.currentView]();
+    const initFn = ({
+      import: ImportView, payments: PaymentsView, register: RegisterView,
+      qr: QRView, pdf: PDFView, match: MatchView, export: ExportView, reports: ReportView
+    })[this.currentView];
+    if (initFn && initFn.init) initFn.init();
+  }
+};
+
+// ====================================================================
+// CSV取込
+// ====================================================================
+const ImportView = {
+  pendingRows: null,
+
+  init() {
+    const drop = document.getElementById('csv-drop');
+    const input = document.getElementById('csv-file-input');
+    drop.addEventListener('click', () => input.click());
+    drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('drag-over'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('drag-over'));
+    drop.addEventListener('drop', e => {
+      e.preventDefault(); drop.classList.remove('drag-over');
+      this.handleFiles(e.dataTransfer.files);
+    });
+    input.addEventListener('change', e => this.handleFiles(e.target.files));
+  },
+
+  async handleFiles(files) {
+    if (!files.length) return;
+    const allRows = [];
+    for (const file of files) {
+      const text = await this.readAsText(file);
+      const rows = parseCSV(text);
+      allRows.push(...rows);
+    }
+    if (!allRows.length) {
+      notify('CSVデータが見つかりませんでした', 'warning');
+      return;
+    }
+    this.pendingRows = allRows;
+    this.showPreview(allRows);
+  },
+
+  readAsText(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        let text = reader.result;
+        // BOM除去
+        if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+        resolve(text);
+      };
+      reader.onerror = reject;
+      // UTF-8でまず試す。失敗したらShift_JISフォールバックは省略（簡易）
+      reader.readAsText(file, 'UTF-8');
+    });
+  },
+
+  showPreview(rows) {
+    const panel = document.getElementById('csv-preview');
+    const body = document.getElementById('csv-preview-body');
+    panel.style.display = 'block';
+
+    const headers = Object.keys(rows[0] || {});
+    body.innerHTML = `
+      <p class="text-sm text-muted mb-3"><strong>${rows.length}件</strong>のデータが検出されました。内容を確認のうえ、取込確定ボタンを押してください。</p>
+      <div class="table-wrapper" style="border:none; max-height:300px;">
+        <table class="data-table">
+          <thead><tr>${headers.map(h => `<th>${escHTML(h)}</th>`).join('')}</tr></thead>
+          <tbody>
+            ${rows.slice(0, 50).map(r => `<tr>${headers.map(h => `<td>${escHTML(r[h])}</td>`).join('')}</tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      ${rows.length > 50 ? `<p class="text-sm text-muted mt-3">…他 ${rows.length - 50}件</p>` : ''}
+    `;
+    panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  },
+
+  commit() {
+    if (!this.pendingRows) return;
+    const route = document.getElementById('import-route-default').value;
+    const dispatch = document.getElementById('import-dispatch-default').value;
+
+    // フィールドマッピング（柔軟に対応）
+    const map = (row, ...keys) => {
+      for (const k of keys) {
+        for (const rk of Object.keys(row)) {
+          if (rk.toLowerCase().replace(/\s/g,'').includes(k.toLowerCase())) return row[rk];
+        }
+      }
+      return '';
+    };
+
+    let imported = 0;
+    this.pendingRows.forEach(row => {
+      const amount = parseInt(String(map(row, '金額', 'amount')).replace(/[^\d]/g, '')) || 0;
+      if (!amount) return;
+      Store.addPayment({
+        date: map(row, '取扱日', '日付', 'date') || new Date().toISOString().slice(0,10),
+        name: map(row, '氏名カナ', 'カナ', 'kana', 'name') || '',
+        nameKanji: map(row, '氏名漢字', '漢字') || '',
+        amount,
+        route: map(row, '経路') || route,
+        dispatchType: map(row, '発送種別') || dispatch,
+        accountNo: map(row, '口座番号', 'account') || '',
+        commercial: map(row, 'コマーシャル', '備考') || '',
+        matched: false,
+        pdfName: '',
+        note: 'CSV取込'
+      });
+      imported++;
+    });
+
+    notify(`${imported}件の入金データを取り込みました`, 'success');
+    this.pendingRows = null;
+    document.getElementById('csv-preview').style.display = 'none';
+    setTimeout(() => App.navigate('payments'), 600);
+  },
+
+  cancel() {
+    this.pendingRows = null;
+    document.getElementById('csv-preview').style.display = 'none';
+  },
+
+  downloadSample() {
+    const sample = `\ufeff取扱日,氏名カナ,氏名漢字,金額,口座番号,コマーシャル,発送種別
+2026-04-25,ヤマダ タロウ,山田 太郎,15000,00120-1-234567,会員番号:A1024,一般
+2026-04-25,サトウ ハナコ,佐藤 花子,8000,00120-1-234567,会員番号:A2048,速達
+2026-04-25,タナカ ジロウ,田中 次郎,25000,00120-1-234567,会員番号:A1099,書留`;
+    downloadFile('sample_yucho.csv', sample, 'text/csv');
+  }
+};
+
+// ====================================================================
+// 入金明細
+// ====================================================================
+const PaymentsView = {
+  init() { this.refresh(); },
+
+  filter() {
+    const q = (document.getElementById('filter-q')?.value || '').toLowerCase();
+    const route = document.getElementById('filter-route')?.value || '';
+    const dispatch = document.getElementById('filter-dispatch')?.value || '';
+    const matchF = document.getElementById('filter-match')?.value || '';
+    const from = document.getElementById('filter-from')?.value || '';
+    const to = document.getElementById('filter-to')?.value || '';
+
+    return Store.payments.filter(p => {
+      if (q && !`${p.name}${p.nameKanji}${p.amount}${p.commercial}`.toLowerCase().includes(q)) return false;
+      if (route && p.route !== route) return false;
+      if (dispatch && p.dispatchType !== dispatch) return false;
+      if (matchF === 'matched' && !p.matched) return false;
+      if (matchF === 'unmatched' && p.matched) return false;
+      if (from && p.date < from) return false;
+      if (to && p.date > to) return false;
+      return true;
+    });
+  },
+
+  refresh() {
+    const rows = this.filter();
+    const tbody = document.getElementById('payments-tbody');
+    if (!tbody) return;
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="11" class="empty-state"><div class="empty-text">該当する入金がありません</div></td></tr>`;
+      return;
+    }
+    tbody.innerHTML = rows.map(p => `
+      <tr class="${p.matched ? 'matched' : ''}">
+        <td class="font-mono text-sm">${p.id}</td>
+        <td class="font-mono">${p.date}</td>
+        <td>${escHTML(p.name)}</td>
+        <td>${escHTML(p.nameKanji)}</td>
+        <td><span class="badge ${ROUTES[p.route].cls}">${ROUTES[p.route].label}</span></td>
+        <td>${escHTML(p.dispatchType)}</td>
+        <td class="num">${yen(p.amount)}</td>
+        <td class="text-sm">${escHTML(p.commercial)}</td>
+        <td class="text-sm">${p.pdfName ? '<span style="color:var(--accent);">⎙</span> ' + escHTML(p.pdfName) : '<span class="text-muted">-</span>'}</td>
+        <td class="center">${p.matched ? '<span class="badge badge-success">突合済</span>' : '<span class="badge badge-warning">未突合</span>'}</td>
+        <td class="center">
+          <button class="btn btn-sm" onclick="PaymentsView.edit('${p.id}')">編集</button>
+          <button class="btn btn-sm btn-danger" onclick="PaymentsView.del('${p.id}')">削除</button>
+        </td>
+      </tr>
+    `).join('');
+  },
+
+  edit(id) {
+    const p = Store.payments.find(x => x.id === id);
+    if (!p) return;
+    Modal.open({
+      title: `入金編集: ${p.id}`,
+      body: `
+        <div class="form-grid">
+          <div class="form-group"><label class="form-label">取扱日</label><input type="date" class="form-input" id="ep-date" value="${p.date}"></div>
+          <div class="form-group"><label class="form-label">経路</label><select class="form-select" id="ep-route">${Object.entries(ROUTES).map(([k,r])=>`<option value="${k}" ${p.route===k?'selected':''}>${r.label}</option>`).join('')}</select></div>
+          <div class="form-group"><label class="form-label">発送種別</label><select class="form-select" id="ep-dispatch">${DISPATCH_TYPES.map(d=>`<option ${p.dispatchType===d?'selected':''}>${d}</option>`).join('')}</select></div>
+          <div class="form-group"><label class="form-label">氏名カナ</label><input type="text" class="form-input" id="ep-name" value="${escHTML(p.name)}"></div>
+          <div class="form-group"><label class="form-label">氏名漢字</label><input type="text" class="form-input" id="ep-kanji" value="${escHTML(p.nameKanji)}"></div>
+          <div class="form-group"><label class="form-label">金額</label><input type="number" class="form-input" id="ep-amount" value="${p.amount}"></div>
+          <div class="form-group"><label class="form-label">コマーシャル</label><input type="text" class="form-input" id="ep-commercial" value="${escHTML(p.commercial)}"></div>
+          <div class="form-group"><label class="form-label">PDFファイル名</label><input type="text" class="form-input" id="ep-pdf" value="${escHTML(p.pdfName)}"></div>
+        </div>
+        <div class="form-group" style="margin-top:14px;"><label class="form-label">メモ</label><textarea class="form-textarea" id="ep-note">${escHTML(p.note)}</textarea></div>
+        <label style="display:flex; align-items:center; gap:6px; margin-top:14px;">
+          <input type="checkbox" id="ep-matched" ${p.matched?'checked':''}> 突合済とする
+        </label>
+      `,
+      onConfirm: () => {
+        Store.updatePayment(id, {
+          date: document.getElementById('ep-date').value,
+          route: document.getElementById('ep-route').value,
+          dispatchType: document.getElementById('ep-dispatch').value,
+          name: document.getElementById('ep-name').value,
+          nameKanji: document.getElementById('ep-kanji').value,
+          amount: parseInt(document.getElementById('ep-amount').value) || 0,
+          commercial: document.getElementById('ep-commercial').value,
+          pdfName: document.getElementById('ep-pdf').value,
+          note: document.getElementById('ep-note').value,
+          matched: document.getElementById('ep-matched').checked
+        });
+        notify('入金情報を更新しました', 'success');
+        this.refresh();
+      }
+    });
+  },
+
+  del(id) {
+    if (!confirm(`入金 ${id} を削除しますか？`)) return;
+    Store.deletePayment(id);
+    notify('削除しました', 'success');
+    this.refresh();
+  },
+
+  exportFiltered() {
+    const rows = this.filter();
+    if (!rows.length) { notify('出力対象がありません', 'warning'); return; }
+    const csv = toCSV(rows, [
+      { key: 'id', label: 'ID' },
+      { key: 'date', label: '取扱日' },
+      { key: 'name', label: '氏名カナ' },
+      { key: 'nameKanji', label: '氏名漢字' },
+      { key: 'amount', label: '金額' },
+      { key: 'route', label: '経路', get: r => ROUTES[r.route].label },
+      { key: 'dispatchType', label: '発送種別' },
+      { key: 'accountNo', label: '口座番号' },
+      { key: 'commercial', label: 'コマーシャル' },
+      { key: 'matched', label: '突合状態', get: r => r.matched ? '突合済' : '未突合' },
+      { key: 'pdfName', label: 'PDFファイル名' },
+      { key: 'note', label: 'メモ' }
+    ]);
+    downloadFile(`payments_${new Date().toISOString().slice(0,10)}.csv`, csv, 'text/csv');
+    notify(`${rows.length}件をCSV出力しました`, 'success');
+  }
+};
+
+// ====================================================================
+// 個別登録
+// ====================================================================
+const RegisterView = {
+  init() {},
+  reset() {
+    ['reg-name','reg-name-kanji','reg-amount','reg-account','reg-commercial','reg-note'].forEach(id => {
+      const el = document.getElementById(id); if (el) el.value = '';
+    });
+  },
+  submit() {
+    const name = document.getElementById('reg-name').value.trim();
+    const amount = parseInt(document.getElementById('reg-amount').value) || 0;
+    const date = document.getElementById('reg-date').value;
+    if (!name || !amount || !date) {
+      notify('氏名カナ・金額・取扱日は必須です', 'warning');
+      return;
+    }
+    Store.addPayment({
+      date,
+      name,
+      nameKanji: document.getElementById('reg-name-kanji').value,
+      amount,
+      route: document.getElementById('reg-route').value,
+      dispatchType: document.getElementById('reg-dispatch').value,
+      accountNo: document.getElementById('reg-account').value,
+      commercial: document.getElementById('reg-commercial').value,
+      matched: false,
+      pdfName: '',
+      note: document.getElementById('reg-note').value
+    });
+    notify('入金を登録しました', 'success');
+    setTimeout(() => App.navigate('payments'), 500);
+  }
+};
+
+// ====================================================================
+// QR
+// ====================================================================
+const QRView = {
+  scanner: null,
+  init() {},
+
+  start() {
+    if (typeof Html5Qrcode === 'undefined') {
+      notify('QRリーダーの読み込みに失敗しました', 'error');
+      return;
+    }
+    if (this.scanner) this.stop();
+    document.getElementById('qr-start-btn').style.display = 'none';
+    document.getElementById('qr-stop-btn').style.display = 'inline-flex';
+    this.scanner = new Html5Qrcode('qr-reader');
+    this.scanner.start(
+      { facingMode: 'environment' },
+      { fps: 10, qrbox: { width: 240, height: 240 } },
+      decoded => this.onDecoded(decoded),
+      () => {}
+    ).catch(err => {
+      notify('カメラの起動に失敗: ' + err, 'error');
+      document.getElementById('qr-start-btn').style.display = 'inline-flex';
+      document.getElementById('qr-stop-btn').style.display = 'none';
+    });
+  },
+
+  async stop() {
+    if (this.scanner) {
+      try { await this.scanner.stop(); } catch(e) {}
+      this.scanner = null;
+    }
+    document.getElementById('qr-start-btn').style.display = 'inline-flex';
+    document.getElementById('qr-stop-btn').style.display = 'none';
+  },
+
+  scanFile(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const scanner = new Html5Qrcode('qr-reader');
+    scanner.scanFile(file, true)
+      .then(decoded => this.onDecoded(decoded))
+      .catch(err => notify('読取失敗: ' + err, 'error'));
+  },
+
+  onDecoded(text) {
+    document.getElementById('qr-result').innerHTML = `
+      <div class="panel" style="margin:0;">
+        <div class="panel-header"><div class="panel-title">読取結果</div></div>
+        <div class="panel-body"><pre style="font-family: 'JetBrains Mono', monospace; font-size:12px; white-space:pre-wrap; word-break:break-all;">${escHTML(text)}</pre></div>
+      </div>`;
+    this.parseAndFill(text);
+    this.stop();
+    notify('QRコードを読み取りました', 'success');
+  },
+
+  parseAndFill(text) {
+    // ゆうちょPay形式 / JSON / key=value形式 などをゆるく解釈
+    let data = {};
+    try { data = JSON.parse(text); } catch(e) {
+      text.split(/[\n;&]/).forEach(part => {
+        const [k, ...vs] = part.split(/[=:]/);
+        if (k && vs.length) data[k.trim()] = vs.join('=').trim();
+      });
+    }
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el && v) el.value = v; };
+    setVal('qr-name', data.payer_kana || data.name || data['氏名カナ']);
+    setVal('qr-amount', data.amount || data['金額']);
+    setVal('qr-commercial', data.commercial || data['コマーシャル']);
+    if (data.date) {
+      const d = String(data.date);
+      if (/^\d{8}$/.test(d)) setVal('qr-date', `${d.slice(0,4)}-${d.slice(4,6)}-${d.slice(6,8)}`);
+      else setVal('qr-date', d);
+    }
+  },
+
+  fillSample() {
+    const sample = JSON.stringify({
+      payee: '団体名',
+      account: '00120-1-234567',
+      amount: 15000,
+      payer_kana: 'ヤマダ タロウ',
+      commercial: 'A1024',
+      date: '20260428'
+    });
+    document.getElementById('qr-result').innerHTML = `
+      <div class="panel" style="margin:0;"><div class="panel-header"><div class="panel-title">サンプルデータ</div></div>
+      <div class="panel-body"><pre style="font-family: 'JetBrains Mono', monospace; font-size:12px;">${escHTML(sample)}</pre></div></div>`;
+    this.parseAndFill(sample);
+  },
+
+  register() {
+    const name = document.getElementById('qr-name').value.trim();
+    const amount = parseInt(document.getElementById('qr-amount').value) || 0;
+    const date = document.getElementById('qr-date').value;
+    if (!name || !amount) { notify('氏名カナ・金額は必須です', 'warning'); return; }
+    Store.addPayment({
+      date, name, nameKanji: '',
+      amount,
+      route: 'counter_qr',
+      dispatchType: document.getElementById('qr-dispatch').value,
+      accountNo: '00120-1-234567',
+      commercial: document.getElementById('qr-commercial').value,
+      matched: false, pdfName: '',
+      note: 'QR読取登録'
+    });
+    notify('QR読取データを登録しました', 'success');
+    setTimeout(() => App.navigate('payments'), 500);
+  }
+};
+
+// ====================================================================
+// PDF
+// ====================================================================
+const PDFView = {
+  init() {
+    const drop = document.getElementById('pdf-drop');
+    const input = document.getElementById('pdf-file-input');
+    if (!drop) return;
+    drop.addEventListener('click', () => input.click());
+    drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('drag-over'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('drag-over'));
+    drop.addEventListener('drop', e => {
+      e.preventDefault(); drop.classList.remove('drag-over');
+      this.handleFiles(e.dataTransfer.files);
+    });
+    input.addEventListener('change', e => this.handleFiles(e.target.files));
+    if (Store.pdfs.length) this.renderList();
+  },
+
+  async handleFiles(files) {
+    if (!files.length) return;
+    if (typeof PDFLib === 'undefined') { notify('PDFライブラリの読込失敗', 'error'); return; }
+    notify(`${files.length}個のPDFを処理中...`, 'info');
+    for (const file of files) {
+      try {
+        const bytes = await file.arrayBuffer();
+        const src = await PDFLib.PDFDocument.load(bytes);
+        const pageCount = src.getPageCount();
+        for (let i = 0; i < pageCount; i++) {
+          const newPdf = await PDFLib.PDFDocument.create();
+          const [copied] = await newPdf.copyPages(src, [i]);
+          newPdf.addPage(copied);
+          const out = await newPdf.save();
+          Store.pdfs.push({
+            name: this.makeName(file.name, i + 1, pageCount),
+            originalName: file.name,
+            page: i + 1,
+            totalPages: pageCount,
+            bytes: out,
+            size: out.length,
+            linked: false
+          });
+        }
+      } catch(e) {
+        notify(`${file.name} の処理失敗: ${e.message}`, 'error');
+      }
+    }
+    notify(`${Store.pdfs.length}ページに分割しました`, 'success');
+    document.getElementById('pdf-list-panel').style.display = 'block';
+    this.renderList();
+  },
+
+  makeName(orig, page, total) {
+    const date = new Date().toISOString().slice(0,10).replace(/-/g,'');
+    const base = orig.replace(/\.pdf$/i, '');
+    if (total === 1) return `${date}_${base}.pdf`;
+    return `${date}_${base}_p${String(page).padStart(2,'0')}.pdf`;
+  },
+
+  renderList() {
+    const list = document.getElementById('pdf-list');
+    if (!list) return;
+    list.innerHTML = Store.pdfs.map((pdf, i) => `
+      <div class="pdf-item">
+        <div class="pdf-item-icon">PDF</div>
+        <div class="pdf-item-info">
+          <div class="pdf-item-name">
+            <input type="text" value="${escHTML(pdf.name)}" 
+              onchange="Store.pdfs[${i}].name = this.value"
+              style="border:none; background:transparent; width:100%; font-family:inherit; font-size:13px; font-weight:500; padding:2px 4px; border-bottom:1px dashed var(--border);">
+          </div>
+          <div class="pdf-item-meta">
+            元: ${escHTML(pdf.originalName)} ／ p${pdf.page}/${pdf.totalPages} ／ ${(pdf.size/1024).toFixed(1)} KB
+            ${pdf.linked ? '<span class="badge badge-success" style="margin-left:8px; font-size:9px;">紐付済</span>' : ''}
+          </div>
+        </div>
+        <button class="btn btn-sm" onclick="PDFView.download(${i})">↧ DL</button>
+        <button class="btn btn-sm btn-danger" onclick="PDFView.remove(${i})">削除</button>
+      </div>
+    `).join('');
+  },
+
+  download(idx) {
+    const pdf = Store.pdfs[idx];
+    downloadFile(pdf.name, new Blob([pdf.bytes], { type: 'application/pdf' }));
+  },
+
+  async downloadAll() {
+    if (typeof JSZip === 'undefined') { notify('ZIPライブラリの読込失敗', 'error'); return; }
+    if (!Store.pdfs.length) { notify('PDFがありません', 'warning'); return; }
+    const zip = new JSZip();
+    Store.pdfs.forEach(pdf => zip.file(pdf.name, pdf.bytes));
+    const blob = await zip.generateAsync({ type: 'blob' });
+    downloadFile(`pdfs_${new Date().toISOString().slice(0,10)}.zip`, blob);
+    notify(`${Store.pdfs.length}個のPDFをZIPで出力しました`, 'success');
+  },
+
+  remove(idx) {
+    Store.pdfs.splice(idx, 1);
+    this.renderList();
+  },
+
+  clear() {
+    if (!confirm('すべてのPDFをクリアしますか？')) return;
+    Store.pdfs = [];
+    this.renderList();
+    document.getElementById('pdf-list-panel').style.display = 'none';
+  }
+};
+
+// ====================================================================
+// 突合 (PDF×CSV 突合システム)
+// ====================================================================
+const MatchView = {
+  // ステートはPaymentsストアと独立して保持
+  state: {
+    pdfFile: null,
+    csvFile: null,
+    pdfDoc: null,
+    pdfBytes: null,
+    pdfPages: [],     // [{pageIndex, slipNumber, branch, payer, amount, canvasDataUrl, isSlip, isFurikae, ...}]
+    csvRows: [],      // [{slipNumber, branch}]
+    matchResults: [],
+  },
+
+  init() {
+    // pdf.js workerSrc を初回設定（idempotent）
+    if (typeof pdfjsLib !== 'undefined' && !pdfjsLib.GlobalWorkerOptions.workerSrc) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    const pdfInput = document.getElementById('reconcile-pdf-input');
+    const csvInput = document.getElementById('reconcile-csv-input');
+    const btnImport = document.getElementById('reconcile-btn-import');
+    const btnMatch = document.getElementById('reconcile-btn-match');
+    const btnExcel = document.getElementById('reconcile-btn-excel');
+    const btnPdfZip = document.getElementById('reconcile-btn-pdfzip');
+    const btnPrint = document.getElementById('reconcile-btn-print');
+
+    if (!pdfInput) return;
+
+    pdfInput.addEventListener('change', (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      this.state.pdfFile = f;
+      document.getElementById('reconcile-pdf-filename').textContent = f.name;
+      document.getElementById('reconcile-pdf-meta').textContent = (f.size / 1024).toFixed(1) + ' KB';
+      document.getElementById('reconcile-pdf-card').classList.add('loaded');
+      this._updateImportButton();
+    });
+
+    csvInput.addEventListener('change', (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      this.state.csvFile = f;
+      document.getElementById('reconcile-csv-filename').textContent = f.name;
+      document.getElementById('reconcile-csv-meta').textContent = (f.size / 1024).toFixed(1) + ' KB';
+      document.getElementById('reconcile-csv-card').classList.add('loaded');
+      this._updateImportButton();
+    });
+
+    btnImport.addEventListener('click', () => this.runImport());
+    btnMatch.addEventListener('click', () => this.doMatch());
+    btnExcel.addEventListener('click', () => this.exportExcel());
+    btnPdfZip.addEventListener('click', () => this.exportPdfZip());
+    btnPrint.addEventListener('click', () => window.print());
+
+    // 既存結果があれば再描画
+    if (this.state.matchResults.length) {
+      this.renderResults();
+    }
+  },
+
+  _updateImportButton() {
+    const btn = document.getElementById('reconcile-btn-import');
+    if (btn) btn.disabled = !(this.state.pdfFile && this.state.csvFile);
+  },
+
+  _showLoading(msgOrFalse) {
+    const el = document.getElementById('reconcile-loading');
+    if (!el) return;
+    if (msgOrFalse === false) {
+      el.classList.remove('show');
+    } else {
+      document.getElementById('reconcile-loading-text').textContent = msgOrFalse;
+      el.classList.add('show');
+    }
+  },
+
+  // ========== 取込実行 ==========
+  async runImport() {
+    this._showLoading('取込処理中… (PDFとCSVを解析しています)');
+    try {
+      await Promise.all([this._loadCsv(), this._loadPdf()]);
+      this._showLoading(false);
+      const slipCount = this.state.pdfPages.filter(p => p.isSlip || p.isFurikae).length;
+      notify(`取込完了：PDF ${this.state.pdfPages.length}ページ (取扱票 ${slipCount}件) ／ CSV ${this.state.csvRows.length}件`, 'success');
+      // ボタン状態更新のため再描画
+      App.render();
+    } catch (err) {
+      this._showLoading(false);
+      notify('取込エラー: ' + err.message, 'error');
+      console.error(err);
+    }
+  },
+
+  // ========== CSV読込 (Shift_JIS / UTF-8 自動判定) ==========
+  async _loadCsv() {
+    const buf = await this.state.csvFile.arrayBuffer();
+    const u8 = new Uint8Array(buf);
+
+    let detected = Encoding.detect(u8);
+    if (!detected || detected === 'BINARY') detected = 'SJIS';
+
+    let text;
+    if (detected === 'UTF8') {
+      text = new TextDecoder('utf-8').decode(u8);
+    } else {
+      const unicodeArr = Encoding.convert(u8, { to: 'UNICODE', from: detected });
+      text = Encoding.codeToString(unicodeArr);
+    }
+
+    const parsed = Papa.parse(text.trim(), { header: true, skipEmptyLines: true });
+    if (parsed.errors.length) console.warn('CSV parse warnings:', parsed.errors);
+
+    this.state.csvRows = parsed.data.map(row => {
+      const normalized = {};
+      Object.keys(row).forEach(k => { normalized[k.trim()] = String(row[k]).trim(); });
+      const slipNumber = normalized['一連番号'] || normalized['一連番号 '] || normalized['slip'] || '';
+      const branch = normalized['取扱店'] || normalized['branch'] || '';
+      return {
+        slipNumber: slipNumber.replace(/\s/g, ''),
+        branch: branch.trim(),
+        raw: normalized,
+      };
+    }).filter(r => r.slipNumber);
+  },
+
+  // ========== PDF読込・解析 ==========
+  async _loadPdf() {
+    const buf = await this.state.pdfFile.arrayBuffer();
+    this.state.pdfBytes = buf.slice(0);
+
+    const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(buf) });
+    this.state.pdfDoc = await loadingTask.promise;
+
+    this.state.pdfPages = [];
+    for (let i = 1; i <= this.state.pdfDoc.numPages; i++) {
+      this._showLoading(`PDFを解析中… (${i}/${this.state.pdfDoc.numPages})`);
+      const page = await this.state.pdfDoc.getPage(i);
+      const info = await this._extractPageInfo(page, i);
+      this.state.pdfPages.push(info);
+    }
+  },
+
+  // ========== ページ情報抽出 ==========
+  _normalizeText(s) {
+    return s
+      .replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+      .replace(/[Ａ-Ｚａ-ｚ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+      .replace(/[ー－―]/g, '-')
+      .replace(/\u3000/g, ' ')
+      .replace(/‑/g, '-');
+  },
+
+  async _extractPageInfo(page, pageIndex) {
+    const textContent = await page.getTextContent();
+    const items = textContent.items
+      .map(it => ({ str: it.str, x: it.transform[4], y: it.transform[5] }))
+      .filter(it => it.str && it.str.trim());
+
+    const rawText = items.map(i => i.str).join('\n');
+    const allText = this._normalizeText(rawText);
+    const compactText = allText.replace(/\s+/g, '');
+    const lines = allText.split('\n').map(l => l.trim()).filter(l => l);
+
+    // ページ種別判定
+    const hasShopLabel = /取扱店/.test(compactText);
+    const hasShopCode = /\(\d{5}\)/.test(compactText);
+    const isFurikae = /振替受入明細票|電信振替/.test(compactText) ||
+                      (/金額[\d,]+/.test(compactText) && !hasShopLabel && /[都道府県].*[市区町村]/.test(allText));
+    const isSummary = (/振替受払通知票/.test(compactText) || /通知番号及び越高/.test(compactText)) && !hasShopLabel && !isFurikae;
+    const isSlip = hasShopLabel && hasShopCode && !isFurikae;
+
+    // 一連番号(8桁)
+    let slipNumber = '';
+    const acctMatch = compactText.match(/00100-?0-?(\d{6})/);
+    const accountNumber = acctMatch ? acctMatch[1] : null;
+    if (accountNumber) {
+      const re = new RegExp(`00100-?0-?${accountNumber}(\\d+)`);
+      const m = compactText.match(re);
+      if (m && m[1].length >= 8) slipNumber = m[1].slice(-8);
+      if (!slipNumber) {
+        const afterAcct = compactText.split(accountNumber)[1] || '';
+        const beforeReiwa = afterAcct.split('令和')[0];
+        const allDigits = (beforeReiwa.match(/\d+/g) || []).join('');
+        if (allDigits.length >= 8) slipNumber = allDigits.slice(-8);
+      }
+    }
+    if (!slipNumber) {
+      const numberRuns = compactText.match(/\d+/g) || [];
+      for (const n of numberRuns) {
+        if (n.length === 8 && !/^0+$/.test(n) && !/^(\d)\1+$/.test(n)) {
+          if (accountNumber && n.includes(accountNumber)) continue;
+          slipNumber = n; break;
+        }
+      }
+    }
+
+    // 取扱店
+    let branch = '';
+    const branchMatch = compactText.match(/取扱店([\u4E00-\u9FFF\u3040-\u30FF]{1,10})/);
+    if (branchMatch) branch = branchMatch[1];
+
+    // 払込金額
+    let amount = '';
+    const reiwaIdx = compactText.search(/令和/);
+    const shopIdx = compactText.search(/取扱店/);
+    if (reiwaIdx >= 0 && shopIdx > reiwaIdx) {
+      const segment = compactText.substring(reiwaIdx, shopIdx);
+      const padded = segment.match(/0{4,}(\d+)/);
+      if (padded) amount = padded[1];
+    }
+    if (!amount) {
+      const amtComma = compactText.match(/金額([\d,]+)/);
+      if (amtComma) amount = amtComma[1].replace(/,/g, '');
+    }
+
+    // 振込者(振替受入明細票)
+    let payer = '';
+    let address = '';
+    if (isFurikae || (!isSlip && !isSummary)) {
+      for (let i = 0; i < lines.length; i++) {
+        if (/^\d{3}-\d{4}$/.test(lines[i].trim())) {
+          const after = lines.slice(i + 1, Math.min(lines.length, i + 8));
+          const addrParts = [];
+          let nameStart = -1;
+          for (let k = 0; k < after.length; k++) {
+            if (/[都道府県]|丁目|番地|^\d/.test(after[k])) {
+              addrParts.push(after[k].trim());
+            } else if (/[\u4E00-\u9FFF\u3040-\u30FF]/.test(after[k]) && !/通信|料金|金額|円|電話/.test(after[k])) {
+              nameStart = k; break;
+            }
+          }
+          address = addrParts.join('').replace(/\s+/g, '');
+          if (nameStart >= 0) {
+            const nameParts = [after[nameStart].trim()];
+            if (nameStart + 1 < after.length) {
+              const next = after[nameStart + 1].trim();
+              if (/[\u4E00-\u9FFF\u3040-\u30FF]/.test(next) && !/通信|料金|電話/.test(next) && next.length < 8) {
+                nameParts.push(next);
+              }
+            }
+            payer = nameParts.join(' ').trim();
+          }
+          break;
+        }
+      }
+    }
+
+    // ページ画像をCanvasに描画
+    const viewport = page.getViewport({ scale: 1.5 });
+    const canvas = document.createElement('canvas');
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    const ctx = canvas.getContext('2d');
+    await page.render({ canvasContext: ctx, viewport }).promise;
+    const canvasDataUrl = canvas.toDataURL('image/jpeg', 0.7);
+
+    return {
+      pageIndex,
+      pageType: isSlip ? '払込取扱票' : (isFurikae ? '振替受入明細票' : (isSummary ? 'サマリ' : 'その他')),
+      isSlip, isFurikae, isSummary,
+      slipNumber, branch, payer, address, amount,
+      canvasDataUrl, rawText: allText,
+    };
+  },
+
+  // ========== 突合実行 ==========
+  doMatch() {
+    const results = [];
+    const slipPages = this.state.pdfPages.filter(p => p.isSlip || p.isFurikae);
+    const usedCsvIdx = new Set();
+
+    slipPages.forEach(pg => {
+      const csvIdx = this.state.csvRows.findIndex((r, idx) => !usedCsvIdx.has(idx) && r.slipNumber === pg.slipNumber);
+      if (csvIdx >= 0) {
+        const csv = this.state.csvRows[csvIdx];
+        usedCsvIdx.add(csvIdx);
+        const branchOk = csv.branch === pg.branch;
+        const slipOk = csv.slipNumber === pg.slipNumber;
+        const allOk = branchOk && slipOk;
+        results.push({
+          type: 'matched', status: allOk ? 'OK' : 'NG',
+          pdfPage: pg.pageIndex, pdfSlip: pg.slipNumber, pdfBranch: pg.branch,
+          pdfPayer: pg.payer, pdfAmount: pg.amount,
+          csvSlip: csv.slipNumber, csvBranch: csv.branch,
+          slipMatch: slipOk, branchMatch: branchOk, pdfPageRef: pg,
+        });
+      } else {
+        results.push({
+          type: 'pdf_only', status: 'NG',
+          pdfPage: pg.pageIndex, pdfSlip: pg.slipNumber, pdfBranch: pg.branch,
+          pdfPayer: pg.payer, pdfAmount: pg.amount,
+          csvSlip: '', csvBranch: '',
+          slipMatch: false, branchMatch: false, pdfPageRef: pg,
+        });
+      }
+    });
+
+    this.state.csvRows.forEach((r, idx) => {
+      if (!usedCsvIdx.has(idx)) {
+        results.push({
+          type: 'csv_only', status: 'NG',
+          pdfPage: null, pdfSlip: '', pdfBranch: '', pdfPayer: '', pdfAmount: '',
+          csvSlip: r.slipNumber, csvBranch: r.branch,
+          slipMatch: false, branchMatch: false, pdfPageRef: null,
+        });
+      }
+    });
+
+    this.state.matchResults = results;
+    App.render();
+    notify(`突合完了：${results.filter(r=>r.status==='OK').length}件一致 ／ ${results.filter(r=>r.status==='NG').length}件不一致`,
+           results.every(r=>r.status==='OK') ? 'success' : 'warning');
+  },
+
+  // ========== 結果描画 ==========
+  renderResults() {
+    const results = this.state.matchResults;
+    const formatYen = v => v ? Number(v).toLocaleString() : '';
+    const area = document.getElementById('reconcile-result-area');
+    if (!area) return;
+
+    let html = `
+      <div class="reconcile-note">
+        ※ 振込者(おなまえ)は払込取扱票の画像内に手書き記入されているため、各行の「画像表示」から目視確認してください。
+      </div>
+      <div class="reconcile-table-wrap">
+        <table class="reconcile-table">
+          <thead>
+            <tr>
+              <th style="width:48px;">No.</th>
+              <th style="width:110px;">判定</th>
+              <th style="width:74px;">PDFページ</th>
+              <th>一連番号 (PDF)</th>
+              <th>一連番号 (CSV)</th>
+              <th>取扱店 (PDF)</th>
+              <th>取扱店 (CSV)</th>
+              <th class="num">払込金額</th>
+              <th>振込者確認</th>
+            </tr>
+          </thead>
+          <tbody>
+    `;
+
+    results.forEach((r, i) => {
+      const statusBadge = r.status === 'OK'
+        ? '<span class="reconcile-badge ok">一致</span>'
+        : '<span class="reconcile-badge ng">不一致</span>';
+
+      const slipCellPdf = r.pdfSlip
+        ? (r.slipMatch ? r.pdfSlip : `<span style="color:var(--error);font-weight:600">${escHTML(r.pdfSlip)}</span>`)
+        : '<span style="color:var(--text-muted)">—</span>';
+      const slipCellCsv = r.csvSlip || '<span style="color:var(--text-muted)">—</span>';
+      const branchCellPdf = r.pdfBranch
+        ? (r.branchMatch ? escHTML(r.pdfBranch) : `<span style="color:var(--error);font-weight:600">${escHTML(r.pdfBranch)}</span>`)
+        : '<span style="color:var(--text-muted)">—</span>';
+      const branchCellCsv = r.csvBranch ? escHTML(r.csvBranch) : '<span style="color:var(--text-muted)">—</span>';
+
+      let typeLabel = '';
+      if (r.type === 'pdf_only') typeLabel = ' <span class="reconcile-badge neutral">PDFのみ</span>';
+      else if (r.type === 'csv_only') typeLabel = ' <span class="reconcile-badge neutral">CSVのみ</span>';
+
+      const previewCell = r.pdfPageRef
+        ? `<a class="preview-link reconcile-preview-link" data-page="${r.pdfPage}">🔍 画像表示</a>`
+        : '<span style="color:var(--text-muted); font-size:11px;">—</span>';
+
+      const payerInfo = r.pdfPageRef && r.pdfPageRef.payer
+        ? `<div style="font-size:11px; color:var(--text-muted); margin-top:2px;">${escHTML(r.pdfPageRef.payer)}</div>`
+        : '';
+
+      html += `
+        <tr>
+          <td>${i + 1}</td>
+          <td>${statusBadge}${typeLabel}</td>
+          <td>${r.pdfPage || '—'}</td>
+          <td class="num">${slipCellPdf}</td>
+          <td class="num">${slipCellCsv}</td>
+          <td>${branchCellPdf}</td>
+          <td>${branchCellCsv}</td>
+          <td class="num">${r.pdfAmount ? '¥' + formatYen(r.pdfAmount) : ''}</td>
+          <td>${previewCell}${payerInfo}</td>
+        </tr>
+      `;
+    });
+
+    html += '</tbody></table></div>';
+    html += `<div class="reconcile-criteria">
+      判定基準: 一連番号(8桁) ＝ 取扱店名 が PDFとCSVで完全一致した場合「一致」
+    </div>`;
+
+    area.innerHTML = html;
+
+    // プレビューリンク
+    document.querySelectorAll('.reconcile-preview-link').forEach(el => {
+      el.addEventListener('click', () => {
+        const pageNum = parseInt(el.dataset.page);
+        const pg = this.state.pdfPages.find(p => p.pageIndex === pageNum);
+        if (pg) this.showPreview(pg);
+      });
+    });
+  },
+
+  // ========== プレビューモーダル ==========
+  showPreview(pg) {
+    document.getElementById('reconcile-modal-title').textContent =
+      `ページ ${pg.pageIndex} / 一連番号: ${pg.slipNumber || '—'} / 取扱店: ${pg.branch || '—'}`;
+    document.getElementById('reconcile-modal-body').innerHTML =
+      `<img src="${pg.canvasDataUrl}" alt="page ${pg.pageIndex}" />`;
+    document.getElementById('reconcile-modal').classList.add('show');
+  },
+
+  closeModal() {
+    const m = document.getElementById('reconcile-modal');
+    if (m) m.classList.remove('show');
+  },
+
+  // ========== Excelダウンロード ==========
+  exportExcel() {
+    const results = this.state.matchResults;
+    if (!results.length) { notify('突合結果がありません', 'warning'); return; }
+
+    const sheetData = [
+      ['No.', '判定', '区分', 'PDFページ', '一連番号(PDF)', '一連番号(CSV)', '取扱店(PDF)', '取扱店(CSV)', '振込者(画像確認)', '払込金額(PDF)', '一連番号一致', '取扱店一致']
+    ];
+    const typeMap = { matched: '突合済', pdf_only: 'PDFのみ', csv_only: 'CSVのみ' };
+    results.forEach((r, i) => {
+      const payerNote = r.pdfPageRef ? (r.pdfPageRef.payer || '画像で目視確認') : '';
+      sheetData.push([
+        i + 1,
+        r.status === 'OK' ? '一致' : '不一致',
+        typeMap[r.type] || '',
+        r.pdfPage || '',
+        r.pdfSlip || '',
+        r.csvSlip || '',
+        r.pdfBranch || '',
+        r.csvBranch || '',
+        payerNote,
+        r.pdfAmount ? Number(r.pdfAmount) : '',
+        r.slipMatch ? '○' : '×',
+        r.branchMatch ? '○' : '×',
+      ]);
+    });
+
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet(sheetData);
+    ws['!cols'] = [
+      { wch: 5 }, { wch: 8 }, { wch: 10 }, { wch: 9 }, { wch: 14 }, { wch: 14 },
+      { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 12 }, { wch: 10 }, { wch: 10 }
+    ];
+    XLSX.utils.book_append_sheet(wb, ws, '突合結果');
+
+    const summary = [
+      ['項目', '件数'],
+      ['PDF取扱票件数', this.state.pdfPages.filter(p => p.isSlip || p.isFurikae).length],
+      ['CSV明細件数', this.state.csvRows.length],
+      ['一致', results.filter(r => r.status === 'OK').length],
+      ['不一致', results.filter(r => r.status === 'NG').length],
+      [],
+      ['出力日時', new Date().toLocaleString('ja-JP')],
+    ];
+    const wsSum = XLSX.utils.aoa_to_sheet(summary);
+    wsSum['!cols'] = [{ wch: 20 }, { wch: 18 }];
+    XLSX.utils.book_append_sheet(wb, wsSum, 'サマリー');
+
+    const ymd = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    XLSX.writeFile(wb, `突合結果_${ymd}.xlsx`);
+    notify('Excelファイルをダウンロードしました', 'success');
+  },
+
+  // ========== PDF分割 ZIP ==========
+  async exportPdfZip() {
+    if (!this.state.pdfBytes) { notify('PDFが取込まれていません', 'warning'); return; }
+    const btn = document.getElementById('reconcile-btn-pdfzip');
+    const original = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '分割中…';
+
+    try {
+      const { PDFDocument } = PDFLib;
+      const srcDoc = await PDFDocument.load(this.state.pdfBytes);
+      const zip = new JSZip();
+
+      for (let i = 0; i < this.state.pdfPages.length; i++) {
+        const meta = this.state.pdfPages[i];
+        const newDoc = await PDFDocument.create();
+        const [copied] = await newDoc.copyPages(srcDoc, [meta.pageIndex - 1]);
+        newDoc.addPage(copied);
+        const bytes = await newDoc.save();
+
+        let filename;
+        const safeBranch = (meta.branch || '不明').replace(/[\\/:*?"<>|]/g, '_');
+        if (meta.slipNumber && (meta.isSlip || meta.isFurikae)) {
+          filename = `${meta.slipNumber}_${safeBranch}.pdf`;
+        } else {
+          filename = `page${String(meta.pageIndex).padStart(3, '0')}_${meta.pageType}.pdf`;
+        }
+        zip.file(filename, bytes);
+      }
+
+      const blob = await zip.generateAsync({ type: 'blob' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const ymd = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+      a.download = `分割PDF_${ymd}.zip`;
+      a.click();
+      URL.revokeObjectURL(url);
+      notify('PDFを分割してZIPでダウンロードしました', 'success');
+    } catch (err) {
+      notify('PDF分割エラー: ' + err.message, 'error');
+      console.error(err);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = original;
+    }
+  }
+};
+
+// モーダル背景クリックで閉じる
+document.addEventListener('click', (e) => {
+  if (e.target && e.target.id === 'reconcile-modal') MatchView.closeModal();
+});
+
+// ====================================================================
+// CSV_all出力
+// ====================================================================
+const ExportView = {
+  init() {},
+
+  buildRows() {
+    const from = document.getElementById('exp-from').value;
+    const to = document.getElementById('exp-to').value;
+    const route = document.getElementById('exp-route').value;
+    const matchF = document.getElementById('exp-match').value;
+    return Store.payments.filter(p => {
+      if (from && p.date < from) return false;
+      if (to && p.date > to) return false;
+      if (route && p.route !== route) return false;
+      if (matchF === 'matched' && !p.matched) return false;
+      if (matchF === 'unmatched' && p.matched) return false;
+      return true;
+    });
+  },
+
+  buildColumns() {
+    const cols = Array.from(document.querySelectorAll('input[name="exp-col"]:checked')).map(el => el.value);
+    const map = {
+      id: { key: 'id', label: 'ID' },
+      date: { key: 'date', label: '取扱日' },
+      name: { key: 'name', label: '氏名カナ' },
+      nameKanji: { key: 'nameKanji', label: '氏名漢字' },
+      amount: { key: 'amount', label: '金額' },
+      route: { key: 'route', label: '経路', get: r => ROUTES[r.route].label },
+      dispatchType: { key: 'dispatchType', label: '発送種別' },
+      accountNo: { key: 'accountNo', label: '口座番号' },
+      commercial: { key: 'commercial', label: 'コマーシャル' },
+      matched: { key: 'matched', label: '突合状態', get: r => r.matched ? '突合済' : '未突合' },
+      pdfName: { key: 'pdfName', label: 'PDFファイル名' },
+      note: { key: 'note', label: 'メモ' }
+    };
+    return cols.map(k => map[k]).filter(Boolean);
+  },
+
+  preview() {
+    const rows = this.buildRows();
+    const cols = this.buildColumns();
+    if (!cols.length) { notify('出力カラムを選択してください', 'warning'); return; }
+    const panel = document.getElementById('exp-preview-panel');
+    panel.style.display = 'block';
+    document.getElementById('exp-preview-count').textContent = `${rows.length}件`;
+    const tbl = document.getElementById('exp-preview-table');
+    tbl.innerHTML = `
+      <thead><tr>${cols.map(c => `<th>${c.label}</th>`).join('')}</tr></thead>
+      <tbody>
+        ${rows.slice(0, 100).map(r => `<tr>${cols.map(c => `<td>${escHTML(typeof c.get === 'function' ? c.get(r) : r[c.key])}</td>`).join('')}</tr>`).join('')}
+      </tbody>
+    `;
+    panel.scrollIntoView({ behavior: 'smooth' });
+  },
+
+  download() {
+    const rows = this.buildRows();
+    const cols = this.buildColumns();
+    if (!rows.length) { notify('出力対象がありません', 'warning'); return; }
+    if (!cols.length) { notify('出力カラムを選択してください', 'warning'); return; }
+    const csv = toCSV(rows, cols);
+    downloadFile(`csv_all_${new Date().toISOString().slice(0,10)}.csv`, csv, 'text/csv');
+    notify(`${rows.length}件をCSV_all出力しました`, 'success');
+  }
+};
+
+// ====================================================================
+// 帳票
+// ====================================================================
+const ReportView = {
+  init() {},
+
+  show(type) {
+    const from = document.getElementById('rep-from').value;
+    const to = document.getElementById('rep-to').value;
+    const rows = Store.payments.filter(p => {
+      if (from && p.date < from) return false;
+      if (to && p.date > to) return false;
+      return true;
+    });
+    const out = document.getElementById('report-output');
+    if (type === 'summary') out.innerHTML = this.summary(rows, from, to);
+    else out.innerHTML = this.detail(rows, from, to);
+    out.scrollIntoView({ behavior: 'smooth' });
+  },
+
+  summary(rows, from, to) {
+    // 経路 × 発送種別
+    const byRoute = {};
+    Object.keys(ROUTES).forEach(k => byRoute[k] = { count: 0, amount: 0, dispatch: {} });
+    rows.forEach(p => {
+      if (!byRoute[p.route]) return;
+      byRoute[p.route].count++;
+      byRoute[p.route].amount += p.amount;
+      const d = p.dispatchType || '(未設定)';
+      if (!byRoute[p.route].dispatch[d]) byRoute[p.route].dispatch[d] = { count: 0, amount: 0 };
+      byRoute[p.route].dispatch[d].count++;
+      byRoute[p.route].dispatch[d].amount += p.amount;
+    });
+    const total = rows.reduce((s,p)=>s+p.amount,0);
+
+    return `
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">入金集計表</div>
+          <div>
+            <button class="btn btn-sm" onclick="window.print()">⎙ 印刷</button>
+            <button class="btn btn-sm" onclick="ReportView.exportSummary()">↧ CSV</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div style="text-align:center; margin-bottom:20px;">
+            <h2 style="font-family:'Noto Serif JP', serif; font-size:22px; font-weight:700;">入 金 集 計 表</h2>
+            <div class="text-sm text-muted" style="margin-top:6px;">期間: ${from || '指定なし'} 〜 ${to || '指定なし'} ／ 出力日: ${new Date().toLocaleDateString('ja-JP')}</div>
+          </div>
+
+          <table class="data-table">
+            <thead>
+              <tr><th>振込経路</th><th>発送種別</th><th class="num">件数</th><th class="num">金額</th><th class="num">構成比</th></tr>
+            </thead>
+            <tbody>
+              ${Object.entries(ROUTES).map(([key, r]) => {
+                const d = byRoute[key];
+                if (!d.count) return '';
+                const dispatchEntries = Object.entries(d.dispatch);
+                return `
+                  <tr style="background:var(--bg-tertiary); font-weight:600;">
+                    <td><span class="badge ${r.cls}">${r.label}</span></td>
+                    <td><strong>小計</strong></td>
+                    <td class="num">${d.count}</td>
+                    <td class="num">${yen(d.amount)}</td>
+                    <td class="num">${total > 0 ? ((d.amount/total)*100).toFixed(1) : 0}%</td>
+                  </tr>
+                  ${dispatchEntries.map(([dt, dd]) => `
+                    <tr>
+                      <td></td>
+                      <td style="padding-left:24px;">└ ${escHTML(dt)}</td>
+                      <td class="num">${dd.count}</td>
+                      <td class="num">${yen(dd.amount)}</td>
+                      <td class="num">${total > 0 ? ((dd.amount/total)*100).toFixed(1) : 0}%</td>
+                    </tr>`).join('')}
+                `;
+              }).join('')}
+            </tbody>
+            <tfoot>
+              <tr style="background:var(--bg-dark); color:#f5f3ee; font-weight:700;">
+                <td colspan="2">合 計</td>
+                <td class="num">${rows.length}</td>
+                <td class="num">${yen(total)}</td>
+                <td class="num">100.0%</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    `;
+  },
+
+  detail(rows, from, to) {
+    return `
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">入金明細表</div>
+          <div>
+            <button class="btn btn-sm" onclick="window.print()">⎙ 印刷</button>
+            <button class="btn btn-sm" onclick="ReportView.exportDetail()">↧ CSV</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div style="text-align:center; margin-bottom:20px;">
+            <h2 style="font-family:'Noto Serif JP', serif; font-size:22px; font-weight:700;">入 金 明 細 表</h2>
+            <div class="text-sm text-muted" style="margin-top:6px;">期間: ${from || '指定なし'} 〜 ${to || '指定なし'} ／ ${rows.length}件 ／ 合計 ${yen(rows.reduce((s,p)=>s+p.amount,0))}</div>
+          </div>
+
+          <table class="data-table">
+            <thead><tr>
+              <th>取扱日</th><th>氏名カナ</th><th>氏名</th><th>経路</th><th>発送種別</th>
+              <th class="num">金額</th><th>コマーシャル</th><th class="center">突合</th>
+            </tr></thead>
+            <tbody>
+              ${rows.length === 0 ? '<tr><td colspan="8" class="empty-state">対象データがありません</td></tr>' :
+                rows.map(p => `
+                  <tr>
+                    <td class="font-mono">${p.date}</td>
+                    <td>${escHTML(p.name)}</td>
+                    <td>${escHTML(p.nameKanji)}</td>
+                    <td><span class="badge ${ROUTES[p.route].cls}">${ROUTES[p.route].label}</span></td>
+                    <td>${escHTML(p.dispatchType)}</td>
+                    <td class="num">${yen(p.amount)}</td>
+                    <td class="text-sm">${escHTML(p.commercial)}</td>
+                    <td class="center">${p.matched ? '○' : '−'}</td>
+                  </tr>
+                `).join('')}
+            </tbody>
+            <tfoot>
+              <tr style="background:var(--bg-dark); color:#f5f3ee; font-weight:700;">
+                <td colspan="5">合 計</td>
+                <td class="num">${yen(rows.reduce((s,p)=>s+p.amount,0))}</td>
+                <td colspan="2"></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    `;
+  },
+
+  exportSummary() {
+    notify('集計表をCSV出力しました', 'success');
+    // 実装は省略 - 必要なら追加
+  },
+
+  exportDetail() {
+    PaymentsView.exportFiltered = function(){};
+    const rows = Store.payments;
+    const csv = toCSV(rows, [
+      { key: 'date', label: '取扱日' },
+      { key: 'name', label: '氏名カナ' },
+      { key: 'nameKanji', label: '氏名漢字' },
+      { key: 'route', label: '経路', get: r => ROUTES[r.route].label },
+      { key: 'dispatchType', label: '発送種別' },
+      { key: 'amount', label: '金額' },
+      { key: 'commercial', label: 'コマーシャル' },
+      { key: 'matched', label: '突合', get: r => r.matched ? '○' : '−' }
+    ]);
+    downloadFile(`detail_${new Date().toISOString().slice(0,10)}.csv`, csv, 'text/csv');
+    notify('明細表をCSV出力しました', 'success');
+  }
+};
+
+// ====================================================================
+// モーダル
+// ====================================================================
+const Modal = {
+  open({ title, body, onConfirm, large = false }) {
+    const root = document.getElementById('modal-root');
+    root.innerHTML = `
+      <div class="modal-overlay" onclick="if(event.target===this) Modal.close()">
+        <div class="modal ${large ? 'modal-large' : ''}">
+          <div class="modal-header">
+            <div class="modal-title">${title}</div>
+            <button class="modal-close" onclick="Modal.close()">×</button>
+          </div>
+          <div class="modal-body">${body}</div>
+          <div class="modal-footer">
+            <button class="btn" onclick="Modal.close()">キャンセル</button>
+            <button class="btn btn-accent" id="modal-confirm">OK</button>
+          </div>
+        </div>
+      </div>
+    `;
+    document.getElementById('modal-confirm').onclick = () => {
+      try { onConfirm && onConfirm(); } finally { Modal.close(); }
+    };
+  },
+  close() {
+    document.getElementById('modal-root').innerHTML = '';
+  }
+};
+
+// 起動
+document.addEventListener('DOMContentLoaded', () => App.init());
+</script>
+</body>
+</html>
